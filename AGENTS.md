@@ -21,12 +21,12 @@ Use a short, scoped summary such as `fix: preserve optional collection fields`. 
 
 ### Issue tracker
 
-Track issues and specs in GitHub Issues for `ee-/bananaDB`. See `docs/agents/issue-tracker.md`.
+Track issues and specs in GitHub Issues for `PyroSwift-Studio/swiftletDB`.
 
 ### Triage labels
 
-Use the default five triage labels. See `docs/agents/triage-labels.md`.
+Use the default five triage labels.
 
 ### Domain docs
 
-Use root `CONTEXT.md` and `docs/adr/` for domain terms and architecture decisions. See `docs/agents/domain.md`.
+Use `docs/api.md`, `docs/offline.md`, and `docs/adr/` for domain terms and architecture decisions.

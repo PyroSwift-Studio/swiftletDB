@@ -92,24 +92,19 @@ The same seeds run inside `npm run test:offline`, `npm run test:chrome:required`
 
 ## Benchmarks
 
-`bench/` holds the Node and Chromium comparison suite. `npm run bench:release` runs five independent rounds per runtime and writes `bench/results/release/` plus the summary; `BANANADB_RELEASE_SMOKE=1` runs a one-round smoke instead. See [bench/README.md](https://github.com/ee-/bananaDB/blob/main/bench/README.md), [bench/REFERENCE.md](https://github.com/ee-/bananaDB/blob/main/bench/REFERENCE.md), and [bench/TOP50.md](https://github.com/ee-/bananaDB/blob/main/bench/TOP50.md).
+`bench/` holds the Node and Chromium comparison suite. `npm run bench:release` runs five independent rounds per runtime and writes `bench/results/release/` plus the summary; `BANANADB_RELEASE_SMOKE=1` runs a one-round smoke instead. See [bench/README.md](bench/README.md), [bench/REFERENCE.md](bench/REFERENCE.md), and [bench/TOP50.md](bench/TOP50.md).
 
 ## Release documentation
 
 - [docs/SUPPORT.md](docs/SUPPORT.md): tested browser/Node matrix, known limits, error handling, and release owner.
 - [MIGRATION.md](MIGRATION.md): 1.0 API/format, backup and restore, downgrade, and unknown-format rules.
 - [CHANGELOG.md](CHANGELOG.md), [SECURITY.md](SECURITY.md), and [LICENSE](LICENSE).
-- [rehearsal/](https://github.com/ee-/bananaDB/tree/main/rehearsal): offline application and Playwright driver running from the packed tarball.
+- [rehearsal/](rehearsal/): offline application and Playwright driver running from the packed tarball.
 
-## Releasing
+## Release boundary
 
-1. Update [CHANGELOG.md](CHANGELOG.md) by moving `## Unreleased` entries under the new version heading.
-2. Run `npm run release:check` locally (if `src/offline/` changed, also run `npm run test:chrome:required`).
-3. Bump the version, tag, and push:
+swiftletDB retains the inherited `@ee-/bananadb` package name and version for compatibility. Do not publish this fork under that name or create an independent npm release until a package migration is explicitly approved.
 
-```sh
-npm version <patch|minor|major>
-git push --follow-tags
-```
+Run `npm run release:check` locally to validate the candidate. If `src/offline/` changed, also run `npm run test:chrome:required`. `npm pack` creates a local consumer tarball; it does not publish anything.
 
-Pushing a `v*` tag triggers [the release workflow](.github/workflows/release.yml), which verifies `package.json` matches the tag, runs `npm test` and `npm run verify:release` on a clean runner, publishes to npm with `--provenance`, and creates the GitHub Release.
+The inherited [release workflow](.github/workflows/release.yml) accepts version tags only in the original `ee-/bananaDB` repository. Ordinary swiftletDB branches and tags cannot publish the upstream package through that workflow.

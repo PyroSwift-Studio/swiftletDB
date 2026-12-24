@@ -1,22 +1,23 @@
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/ee-/bananaDB/main/docs/assets/logo-dark.svg" />
-  <source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/ee-/bananaDB/main/docs/assets/logo-light.svg" />
-  <img alt="bananaDB" src="https://raw.githubusercontent.com/ee-/bananaDB/main/docs/assets/logo-light.svg" width="210" height="44" />
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/logo-dark.svg" />
+  <img alt="swiftletDB" src="docs/assets/logo-light.svg" width="210" height="44" />
 </picture>
 
-**bananaDB** is a 7.0 KiB, zero-dependency JavaScript database with live queries, atomic multi-collection batches, boundary copies, and optional IndexedDB persistence. A live top-50 query over 100,000 rows takes 0.016 ms per update.
+swiftletDB is a small JavaScript database for apps that keep their working data in memory. Query collections, subscribe to live results, and commit changes across collections atomically. No runtime dependencies.
 
-Each `createDb()` returns an isolated, disposable in-memory store: synchronous, no global state, no `eval`, no Node built-ins. Runs in browsers (including MV3 extensions and webviews) and Node.js 20+.
+Each `createDb()` creates an isolated, synchronous store. Run it in a browser, a browser extension, an Office.js add-in, or Node.js 20+. Add IndexedDB persistence when the data needs to survive a restart.
 
-[![npm](https://img.shields.io/npm/v/@ee-/bananadb?color=f5d90a&labelColor=222)](https://www.npmjs.com/package/@ee-/bananadb)
-[![gzip size](https://img.shields.io/badge/gzip-7.0%20KiB-f5d90a?labelColor=222)](https://github.com/ee-/bananaDB/blob/main/bench/COMPARE.md)
-[![dependencies](https://img.shields.io/badge/dependencies-0-f5d90a?labelColor=222)](package.json)
+[API reference](docs/api.md) · [Offline mode](docs/offline.md) · [Benchmarks](bench/COMPARE.md) · [MIT license](LICENSE)
+
+## Get started
+
+swiftletDB is the PyroSwift Studio fork of [bananaDB](https://github.com/ee-/bananaDB). The existing published package and import paths are still `@ee-/bananadb`; there is no separate swiftletDB npm release.
 
 ```sh
-npm install @ee-/bananadb
+npm install @ee-/bananadb@1.1.0
 ```
 
-## A live leaderboard in ten lines
+To build this repository, clone it and run `npm ci` followed by `npm run build`. Use `npm pack` to create a tarball for another project.
 
 ```ts
 import { createDb } from "@ee-/bananadb";
@@ -28,74 +29,30 @@ players.where({}).orderBy("score", "desc").limit(3).subscribe(console.log);
 
 players.insert({ id: "ada", score: 120 });
 players.insert({ id: "grace", score: 150 });
-players.update("ada", { score: 300 }); // ada jumps to first; listener receives the new top 3
+players.update("ada", { score: 300 });
 ```
 
-The listener runs synchronously with the current result, then only when the top three change. Writes across collections are atomic via `db.batch`: if anything throws, nothing lands.
+The listener receives the current result immediately, then runs when the top three change. Use `db.batch()` to commit changes across collections together; if the batch fails, none of its writes land. Records and query results are copied at the API boundary.
 
-## Fast where it counts
+## A 7 KiB core
 
-Live top-50 query over 100,000 rows, one update at a time (Node, 5 fresh processes):
+The inherited bananaDB 1.1.0 benchmark measured a 7.0 KiB minified, gzipped core and a median update-to-notification latency of 0.016 ms for one specific workload: changing the `amount` of a row already in the live top 50 of pending orders, from a dataset of 100,000 rows.
+
+Five fresh Node.js processes per library, Apple M5 Max, 8 December 2026:
 
 | Library | Update (p50) | Cold start | Gzip |
 | --- | ---: | ---: | ---: |
-| **bananaDB** | **0.016 ms** | 79.3 ms | **7.0 KiB** |
+| bananaDB 1.1.0 | 0.016 ms | 79.3 ms | 7.0 KiB |
 | Plain `Map` + sort | 5.44 ms | 12.3 ms | 0 KiB |
 | TinyBase | 6.62 ms | 263 ms | 15.4 KiB |
 | LokiJS | 8.25 ms | 538 ms | 20.3 KiB |
 | RxDB (memory, async) | 0.032 ms | 161 ms | 45.2 KiB |
 
-Same dataset and verified top-50 output across all rows (RxDB is async with schema and replication primitives; Dexie is IndexedDB-only). Full report (p99, heap, versions): [bench/COMPARE.md](https://github.com/ee-/bananaDB/blob/main/bench/COMPARE.md). Reproduce: `npm run bench:compare`.
-
-## Use with React
-
-```ts
-// Define once (or memoize) so the subscription stays stable across renders
-const top3Query = players.where({}).orderBy("score", "desc").limit(3);
-
-function Leaderboard() {
-  const top3 = useLiveQuery(top3Query);
-  return top3.map((p) => `${p.id}: ${p.score}`).join(", ");
-}
-```
-
-The hook is a thin `useSyncExternalStore` wrapper over `query.exec()` and `query.subscribe()`:
-
-<details>
-<summary>Show the hook</summary>
-
-```ts
-import { useMemo, useSyncExternalStore } from "react";
-import type { Query } from "@ee-/bananadb";
-
-function useLiveQuery<T>(query: Query<T>): T[] {
-  const store = useMemo(() => {
-    let snapshot = query.exec();
-    return {
-      getSnapshot: () => snapshot,
-      subscribe: (onChange: () => void) => {
-        let initial = true;
-        return query.subscribe((rows) => {
-          snapshot = rows;
-          if (initial) {
-            initial = false;
-            return;
-          }
-          onChange();
-        });
-      },
-    };
-  }, [query]);
-
-  return useSyncExternalStore(store.subscribe, store.getSnapshot, store.getSnapshot);
-}
-```
-
-</details>
+These timings do not represent arbitrary writes or queries. The libraries have different capabilities; RxDB also provides schema validation and replication primitives. See the [full benchmark, workload and verification method](bench/COMPARE.md). Reproduce with `npm run bench:compare`.
 
 ## Keep data across restarts
 
-`@ee-/bananadb/offline` adds IndexedDB persistence with strict durability, a single-writer Web Lock (a second tab receives `busy`), and SHA-256 checksummed JSON backups. Desktop Chromium over HTTPS or localhost only; offline queries use full re-execution, not the incremental top-K path.
+The optional offline entry point uses IndexedDB, a single-writer Web Lock, strict durability and checksummed JSON backups.
 
 ```ts
 import { createOfflineDb } from "@ee-/bananadb/offline";
@@ -106,21 +63,10 @@ await db.batch((tx) => {
 });
 ```
 
-See [offline mode](https://github.com/ee-/bananaDB/blob/main/docs/offline.md) and [browser support](docs/SUPPORT.md).
+Offline mode is supported on tested desktop Chromium in a secure context (HTTPS or localhost). A second tab receives `busy`. Offline queries use full re-execution instead of incremental top-K. Keep a separate backup of important data. See [offline mode](docs/offline.md) and [support and limits](docs/SUPPORT.md).
 
-## Where it fits
+## Is it a fit?
 
-Games and simulations, Office.js add-ins, MV3 browser extensions, high-frequency live dashboards, and local-first single-user tools.
+Use it for live dashboards, simulations, browser tools, Office.js add-ins and single-user local apps. Records are flat objects of strings, finite numbers, booleans and `null`. For SQL, joins, nested documents, multi-tab writes or server sync, choose another database.
 
-Records are flat objects of strings, finite numbers, booleans, and `null`. If you need SQL, joins, nested documents, multi-tab writes, or server sync, reach for a heavier engine.
-
-## Go deeper
-
-[API reference](https://github.com/ee-/bananaDB/blob/main/docs/api.md) ·
-[Offline mode](https://github.com/ee-/bananaDB/blob/main/docs/offline.md) ·
-[Browser support](docs/SUPPORT.md) ·
-[Migration](MIGRATION.md) ·
-[Changelog](CHANGELOG.md) ·
-[Contributing](https://github.com/ee-/bananaDB/blob/main/CONTRIBUTING.md)
-
-[MIT](LICENSE)
+[React integration](docs/react.md) · [Migration](MIGRATION.md) · [Changelog](CHANGELOG.md) · [Development and testing](CONTRIBUTING.md)

@@ -2,14 +2,14 @@
 
 ## Release owner
 
-**@ee-** is the release owner for bananaDB. The owner approves
-the release gates, assigns the version, and makes the tag and npm publication
-decision. Security reports go through [GitHub Private Vulnerability Reporting](https://github.com/ee-/bananaDB/security/advisories/new)
-as described in [`SECURITY.md`](../SECURITY.md).
+The inherited bananaDB release owner is [@ee-](https://github.com/ee-).
+swiftletDB retains the upstream package name for compatibility; it does not have
+a separate npm release. The evidence below describes the inherited release and
+its tested matrix. See [`SECURITY.md`](../SECURITY.md) for private reporting.
 
 ## Support matrix
 
-bananaDB has two modes. The in-memory core is synchronous and dependency-free.
+swiftletDB has two modes. The in-memory core is synchronous and dependency-free.
 The optional `@ee-/bananadb/offline` entry is a durable single-writer browser database
 and is supported only in the environments below.
 
