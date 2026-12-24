@@ -88,4 +88,4 @@ Subscriptions whose query has both `orderBy` and `limit` use an incremental orde
 - Commit deltas identify changed candidates; the cache evicts them and refills from the sorted index, preserving insertion/key-ascending tie ordering and duplicate values.
 - Deletes backfill from the index, batch cancellations produce no commit, and multiple subscribers share the index while keeping independent caches.
 - Full re-execution remains the correctness reference and the fallback for every unsupported shape: no `orderBy`, no `limit`, a disabled range index, a row without the sort field, transaction-created queries, and offline queries. This optimization adds no public API.
-- Reproducible via `npm run bench:top50`; see [TOP50.md](https://github.com/ee-/bananaDB/blob/main/bench/TOP50.md).
+- Reproducible via `npm run bench:top50`; see [TOP50.md](../bench/TOP50.md).

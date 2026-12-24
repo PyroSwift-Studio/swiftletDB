@@ -1,7 +1,7 @@
 {
   "name": "@ee-/bananadb",
   "version": "1.1.0",
-  "description": "Zero-dependency typed in-memory database with an optional durable browser offline mode.",
+  "description": "swiftletDB: a zero-dependency in-memory database with live queries and optional browser persistence.",
   "type": "module",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
@@ -77,7 +77,11 @@
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "https://github.com/ee-/bananaDB.git"
+    "url": "https://github.com/PyroSwift-Studio/swiftletDB.git"
+  },
+  "homepage": "https://github.com/PyroSwift-Studio/swiftletDB#readme",
+  "bugs": {
+    "url": "https://github.com/PyroSwift-Studio/swiftletDB/issues"
   },
   "dependencies": {},
   "devDependencies": {

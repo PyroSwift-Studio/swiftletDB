@@ -1,16 +1,8 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 12 12" shape-rendering="crispEdges" role="img" aria-label="bananaDB">
-  <rect x="8" y="1" width="1" height="2" fill="#18181B"/>
-  <rect x="8" y="3" width="2" height="2" fill="#F5D90A"/>
-  <rect x="7" y="5" width="3" height="2" fill="#F5D90A"/>
-  <rect x="6" y="7" width="3" height="2" fill="#F5D90A"/>
-  <rect x="3" y="8" width="4" height="2" fill="#F5D90A"/>
-  <rect x="2" y="7" width="2" height="2" fill="#F5D90A"/>
-  <rect x="10" y="3" width="1" height="4" fill="#18181B"/>
-  <rect x="9" y="7" width="1" height="2" fill="#18181B"/>
-  <rect x="7" y="9" width="2" height="1" fill="#18181B"/>
-  <rect x="3" y="10" width="4" height="1" fill="#18181B"/>
-  <rect x="1" y="8" width="1" height="1" fill="#18181B"/>
-  <rect x="2" y="9" width="1" height="1" fill="#18181B"/>
-  <rect x="8" y="4" width="1" height="1" fill="#FEF08A"/>
-  <rect x="7" y="6" width="1" height="1" fill="#FEF08A"/>
+<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32" role="img" aria-label="swiftletDB icon">
+  <title>swiftletDB</title>
+  <desc>Three data rows and a rising index seam.</desc>
+  <g fill="none" stroke-width="2.2" stroke-linecap="butt" stroke-linejoin="bevel" aria-hidden="true">
+    <path d="M4.25 7 H17.5 M4.25 16 H12.7 M21.4 16 H27.25 M4.25 25 H9.75 L23 7 H27.25" stroke="#33373E"/>
+    <path d="M15.639 17 L18.583 13" stroke="#B8320E"/>
+  </g>
 </svg>
