@@ -22,6 +22,10 @@ npm run bench:range
 # Incremental ordered top-K gate (ticket #15), five fresh OS processes:
 npm run bench:top50
 
+# Sorted-index batch crossover and 100,000-row retained heap:
+npm run build
+node --expose-gc bench/batch-index.mjs
+
 # Batch scaling at 16,000 or 160,000 synthetic rows, main thread:
 npm run bench:batch-scale -- 10000
 
