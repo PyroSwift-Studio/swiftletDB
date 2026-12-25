@@ -55,7 +55,7 @@ and the report; it is not a failure. Commands are run from the repository root.
   only the update and the post-update top-50 re-query; the pre-update top-50
   fetch/validation and the post-timing assertions run outside the timer.
 - Implementations: raw `Map`/array baseline (no validation or read copies),
-  bananaDB through its public API, and LokiJS 1.5.12 with
+  swiftletDB through its public API, and LokiJS 1.5.12 with
   `indices: ["id"]`, `clone: true`, `disableMeta: true`.
 - Correctness runs before timing on separate instances: read values, update
   hit flags, top-50 key arrays, and sorted state digests are compared with an
@@ -111,8 +111,8 @@ to target under ~10 minutes per runtime. Correctness checks are not reduced.
   gzip sizes.
 - `bench/results/release/baseline.json` and `baseline.md` — five-round release
   aggregate, per-round raw data, spreads, retained memory, core size, and
-  browser versions. `BANANADB_RELEASE_SMOKE=1` writes `smoke.json` and `smoke.md`
-  instead and never claims a baseline. `BANANADB_RELEASE_ROUNDS` sets rounds per
+  browser versions. `SWIFTLETDB_RELEASE_SMOKE=1` writes `smoke.json` and `smoke.md`
+  instead and never claims a baseline. `SWIFTLETDB_RELEASE_ROUNDS` sets rounds per
   runtime; the default browser channel is Google Chrome Stable.
 - `batch-scale` writes no file: `node --expose-gc bench/batch-scale.mjs
   <1000|10000> [map]` prints one JSON line with hydration ms, retained heap MB,
@@ -137,7 +137,7 @@ every round uses the canonical seed, scales, and workload/implementation matrix,
 and that browser rounds all report the same version.
 
 The differential scenario tests are separate from the benchmark suite:
-`npm run test:seeds` replays the default seeds in Node, and `BANANADB_SEEDS` can
+`npm run test:seeds` replays the default seeds in Node, and `SWIFTLETDB_SEEDS` can
 override the seed list for both `test:seeds` and `test:browser`.
 
 The candidate targets used in the report are 2,000,000 point reads/s,

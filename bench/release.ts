@@ -15,17 +15,17 @@ import { SCALES } from "./core/dataset.js";
 
 // Usage: npm run bench:release
 // Env:
-//   BANANADB_RELEASE_ROUNDS            rounds per runtime (default 5, spec-compliant; baseline needs >= 5)
-//   BANANADB_RELEASE_SMOKE=1           reduced mode: 1 round, tiny scales; writes smoke.json, never a baseline
-//   BANANADB_RELEASE_BROWSER_CHANNEL   browser channel (default "chrome" = Google Chrome Stable; "chromium" for bundled)
+//   SWIFTLETDB_RELEASE_ROUNDS            rounds per runtime (default 5, spec-compliant; baseline needs >= 5)
+//   SWIFTLETDB_RELEASE_SMOKE=1           reduced mode: 1 round, tiny scales; writes smoke.json, never a baseline
+//   SWIFTLETDB_RELEASE_BROWSER_CHANNEL   browser channel (default "chrome" = Google Chrome Stable; "chromium" for bundled)
 // Each round is a separate OS process (fresh JIT and heap). Rounds run strictly one after another,
 // including browser rounds, so no two benchmarks overlap.
 const root = fileURLToPath(new URL("..", import.meta.url));
 const outDirectory = join(root, "bench/results/release");
 const scratch = join(root, "bench/.tmp-release");
-const smoke = process.env.BANANADB_RELEASE_SMOKE === "1";
-const rounds = Number(process.env.BANANADB_RELEASE_ROUNDS ?? (smoke ? 1 : 5));
-if (!Number.isInteger(rounds) || rounds < 1) throw new Error("BANANADB_RELEASE_ROUNDS must be a positive integer");
+const smoke = process.env.SWIFTLETDB_RELEASE_SMOKE === "1";
+const rounds = Number(process.env.SWIFTLETDB_RELEASE_ROUNDS ?? (smoke ? 1 : 5));
+if (!Number.isInteger(rounds) || rounds < 1) throw new Error("SWIFTLETDB_RELEASE_ROUNDS must be a positive integer");
 assertBaselineRounds(rounds, smoke);
 const smokeScales: ScaleConfig[] = [
   // Large enough op counts that browser timer resolution does not yield zero elapsed time.
@@ -49,11 +49,11 @@ const expectedScales: readonly ScaleConfig[] = smoke ? smokeScales : SCALES;
 
 async function oneRound(runtime: "node" | "browser", round: number): Promise<ReleaseRound> {
   const file = join(scratch, `${runtime}-${round}.json`);
-  const env: NodeJS.ProcessEnv = { ...process.env, BANANADB_RELEASE_OUT: file };
-  // An inherited BANANADB_RELEASE_SCALES must never turn a baseline into a non-canonical run.
-  delete env.BANANADB_RELEASE_SCALES;
+  const env: NodeJS.ProcessEnv = { ...process.env, SWIFTLETDB_RELEASE_OUT: file };
+  // An inherited SWIFTLETDB_RELEASE_SCALES must never turn a baseline into a non-canonical run.
+  delete env.SWIFTLETDB_RELEASE_SCALES;
   if (runtime === "node") env.NODE_OPTIONS = `${env.NODE_OPTIONS ?? ""} --expose-gc`.trim();
-  if (smoke) env.BANANADB_RELEASE_SCALES = JSON.stringify(smokeScales);
+  if (smoke) env.SWIFTLETDB_RELEASE_SCALES = JSON.stringify(smokeScales);
   await run("npx", ["tsx", "bench/release-round.ts", runtime], env);
   const { retained, ...result } = JSON.parse(await readFile(file, "utf8")) as RoundFile;
   const releaseRound: ReleaseRound = { round, result, retained };
@@ -71,7 +71,7 @@ const browserRounds: ReleaseRound[] = [];
 for (let round = 1; round <= rounds; round++) browserRounds.push(await oneRound("browser", round));
 
 const sizeFile = join(scratch, "size.json");
-await run("npx", ["tsx", "bench/release-size.ts"], { ...process.env, BANANADB_RELEASE_OUT: sizeFile });
+await run("npx", ["tsx", "bench/release-size.ts"], { ...process.env, SWIFTLETDB_RELEASE_OUT: sizeFile });
 const sizes = JSON.parse(await readFile(sizeFile, "utf8")) as { core: SizeInfo; optional: SizeInfo[] };
 
 const summary = {

@@ -296,4 +296,4 @@ check("incremental top-K replay", () => {
   }
 });
 
-window.__bananadbBrowser = { ok: failures.length === 0, checks, failures };
+window.__swiftletdbBrowser = { ok: failures.length === 0, checks, failures };

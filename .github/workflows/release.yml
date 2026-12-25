@@ -15,8 +15,8 @@ concurrency:
 
 jobs:
   release:
-    # This fork retains the upstream package name; only upstream may publish it.
-    if: github.repository == 'ee-/bananaDB'
+    # Package publication needs a separate owner-approved registry setup.
+    if: ${{ false }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4

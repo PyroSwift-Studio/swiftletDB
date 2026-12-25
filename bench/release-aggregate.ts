@@ -321,7 +321,7 @@ export function aggregateRelease(rounds: ReleaseRound[]): ReleaseAggregate {
 export function assertBaselineRounds(rounds: number, smoke: boolean): void {
   if (!smoke && rounds < BASELINE_MIN_ROUNDS) {
     throw new Error(
-      `refusing to write a baseline from ${rounds} round(s); need at least ${BASELINE_MIN_ROUNDS}. Use BANANADB_RELEASE_SMOKE=1 for a reduced run.`,
+      `refusing to write a baseline from ${rounds} round(s); need at least ${BASELINE_MIN_ROUNDS}. Use SWIFTLETDB_RELEASE_SMOKE=1 for a reduced run.`,
     );
   }
 }
@@ -410,6 +410,6 @@ export function formatReleaseMarkdown(summary: ReleaseSummary): string {
   section("Bulk load", summary.aggregate.bulkLoad);
   section("Serial insert", summary.aggregate.serialInsert);
   section("Order backfill", summary.aggregate.orderBackfill);
-  section("Retained memory (bananaDB, bytes)", summary.aggregate.retained);
+  section("Retained memory (swiftletDB, bytes)", summary.aggregate.retained);
   return lines.join("\n");
 }

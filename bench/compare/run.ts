@@ -10,9 +10,9 @@ const compareDir = fileURLToPath(new URL(".", import.meta.url));
 const root = fileURLToPath(new URL("../..", import.meta.url));
 const scratchDir = join(root, "bench/.tmp-compare");
 const resultsDir = join(root, "bench/results");
-const roundsRequested = Number(process.env.BANANADB_COMPARE_ROUNDS ?? "5");
+const roundsRequested = Number(process.env.SWIFTLETDB_COMPARE_ROUNDS ?? "5");
 
-const ADAPTERS = ["bananadb", "native-map", "tinybase", "lokijs", "rxdb"] as const;
+const ADAPTERS = ["swiftletdb", "native-map", "tinybase", "lokijs", "rxdb"] as const;
 
 interface RoundReport {
   readonly adapter: string;
@@ -118,7 +118,7 @@ for (const adapter of ADAPTERS) {
       {
         ...process.env,
         NODE_OPTIONS: [process.env.NODE_OPTIONS, "--expose-gc"].filter(Boolean).join(" "),
-        BANANADB_COMPARE_OUT: outPath,
+        SWIFTLETDB_COMPARE_OUT: outPath,
       },
     );
     const parsed = JSON.parse(await readFile(outPath, "utf8")) as RoundReport;
@@ -169,9 +169,9 @@ await writeFile(
 
 const rowsMd = summaries
   .map((s) => {
-    const label = s.adapter === "bananadb" ? `**${s.label}**` : s.label;
-    const p50 = s.adapter === "bananadb" ? `**${fmtMs(s.p50Ms)}**` : fmtMs(s.p50Ms);
-    const gzip = s.adapter === "bananadb" ? `**${fmtKiB(s.size.gzipBytes)}**` : fmtKiB(s.size.gzipBytes);
+    const label = s.adapter === "swiftletdb" ? `**${s.label}**` : s.label;
+    const p50 = s.adapter === "swiftletdb" ? `**${fmtMs(s.p50Ms)}**` : fmtMs(s.p50Ms);
+    const gzip = s.adapter === "swiftletdb" ? `**${fmtKiB(s.size.gzipBytes)}**` : fmtKiB(s.size.gzipBytes);
     return `| ${label} | ${s.version} | ${s.model} | ${p50} | ${fmtMs(s.p99Ms)} | ${fmtMs(s.coldStartMs)} | ${fmtMiB(s.retainedHeapMiB)} | ${gzip} |`;
   })
   .join("\n");
@@ -211,11 +211,11 @@ ${rowsMd}
 
 ## Adapter notes
 
-- **bananaDB**: built ESM entry (\`dist/index.js\`), bulk loaded in \`db.batch\`, subscribed via \`where({ status: "pending" }).orderBy("amount", "desc").limit(50).subscribe()\`.
+- **swiftletDB**: built ESM entry (\`dist/index.js\`), bulk loaded in \`db.batch\`, subscribed via \`where({ status: "pending" }).orderBy("amount", "desc").limit(50).subscribe()\`.
 - **Plain \`Map\` + sort**: zero-dependency baseline storing rows in a \`Map\` and running \`filter + sort + slice(0, 50)\` on each update.
 - **TinyBase**: \`createStore()\` loaded in \`store.transaction()\`, \`createQueries(store)\` with \`where("status", "pending")\`, subscribed via \`addResultTableListener\` reading \`getResultSortedRowIds("top50", "amount", true, 0, 50)\`.
 - **LokiJS**: \`addCollection\` with \`indices: ["id", "amount"]\`, \`clone: false\`, \`disableMeta: true\`, plus persistent \`DynamicView\` (\`applyFind\` + \`applySortCriteria([["amount", true], ["id", false]])\`).
-- **RxDB**: \`getRxStorageMemory()\` with compound index \`["status", "amount", "id"]\`, \`bulkInsert\` in 5,000-row chunks, subscribed via \`collection.find(...).$\` Observable. RxDB is asynchronous and includes JSON schema validation and replication primitives that bananaDB does not offer.
+- **RxDB**: \`getRxStorageMemory()\` with compound index \`["status", "amount", "id"]\`, \`bulkInsert\` in 5,000-row chunks, subscribed via \`collection.find(...).$\` Observable. RxDB is asynchronous and includes JSON schema validation and replication primitives that swiftletDB does not offer.
 - **Dexie** is omitted because it targets IndexedDB persistence rather than synchronous in-memory queries.
 
 Every adapter runs in its own fresh Node process with \`--expose-gc\`. Outside the timed interval, delivered top-50 snapshots are verified against an independent reference model. Bundle sizes are measured with \`esbuild --bundle --minify --format=esm --platform=browser --target=es2022\` and \`gzip -9\`.

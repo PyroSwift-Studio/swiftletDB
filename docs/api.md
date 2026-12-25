@@ -1,6 +1,6 @@
 # In-Memory API Reference
 
-This document specifies the synchronous in-memory API exported from `@ee-/bananadb`.
+This document specifies the synchronous in-memory API exported from `swiftletdb`.
 
 ## Database lifecycle
 

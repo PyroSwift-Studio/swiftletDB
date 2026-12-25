@@ -79,7 +79,7 @@ export async function launchSeededProfile(
   origin: string,
   options: LaunchOptions = {},
 ): Promise<{ readonly profile: string; readonly context: BrowserContext }> {
-  const profile = await mkdtemp(join(tmpdir(), "bananadb-profile-restore-"));
+  const profile = await mkdtemp(join(tmpdir(), "swiftletdb-profile-restore-"));
   try {
     await seedProfile(profile, channel, origin, options);
     return { profile, context: await launchContext(profile, channel, options) };

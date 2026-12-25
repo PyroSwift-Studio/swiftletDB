@@ -2,8 +2,8 @@
 
 ## Supported versions
 
-swiftletDB is a source fork of bananaDB. There is no separate swiftletDB
-release. For the existing `@ee-/bananadb` npm package, consult the
+swiftletDB is available as source and local tarballs; there is no independent
+npm release. For the legacy published `@ee-/bananadb` package, consult the
 [upstream security policy](https://github.com/ee-/bananaDB/security/policy).
 
 ## Reporting a vulnerability

@@ -33,7 +33,7 @@ export function createLokiAdapter(): CompareAdapter {
     version: pkg.version,
     setup(rows, onDelivery) {
       deliver = onDelivery;
-      const db = new Loki("bananadb-compare.db");
+      const db = new Loki("swiftletdb-compare.db");
       collection = db.addCollection<BenchRow>("orders", {
         indices: ["id", "amount"],
         clone: false,

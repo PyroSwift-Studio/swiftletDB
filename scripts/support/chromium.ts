@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { startStaticServer } from "./static-server.js";
 
-export type BrowserResultKey = "__bananadbBrowser" | "__bananadbConsumer";
+export type BrowserResultKey = "__swiftletdbBrowser" | "__swiftletdbConsumer";
 
 export interface BrowserBundleOptions<T> {
   entryPoint: string;
@@ -18,7 +18,7 @@ export interface BrowserBundleOptions<T> {
 export async function runBrowserBundle<T>(
   options: BrowserBundleOptions<T>,
 ): Promise<T> {
-  const output = await mkdtemp(join(tmpdir(), "bananadb-browser-"));
+  const output = await mkdtemp(join(tmpdir(), "swiftletdb-browser-"));
   try {
     await build({
       entryPoints: [options.entryPoint],

@@ -1,8 +1,13 @@
 # Changelog
 
-All notable changes to bananaDB are recorded here. The format follows
+This changelog includes inherited upstream releases and changes to swiftletDB. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the package follows
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## Unreleased (swiftletDB)
+
+- Rename the source package to `swiftletdb`; no npm publication yet.
+- Align documentation, development commands, and benchmark tooling with the new name. Historical upstream receipts and storage/backup identifiers remain unchanged.
 
 ## 1.1.0 — 2026-12-05
 

@@ -32,7 +32,7 @@ jobs:
             }
             mkdirSync("test-results", { recursive: true });
             writeFileSync("test-results/seeds.txt", seeds.join("\n") + "\n");
-            appendFileSync(process.env.GITHUB_ENV, "BANANADB_SEEDS=" + seeds.join(",") + "\n");
+            appendFileSync(process.env.GITHUB_ENV, "SWIFTLETDB_SEEDS=" + seeds.join(",") + "\n");
             console.log("nightly seeds: " + seeds.join(","));
           '
       - run: npm run build

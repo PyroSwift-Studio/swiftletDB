@@ -506,7 +506,7 @@ export interface OfflineTestApi {
 
 declare global {
   interface Window {
-    __bananadbOffline?: OfflineTestApi;
+    __swiftletdbOffline?: OfflineTestApi;
   }
 }
 
@@ -1462,7 +1462,7 @@ export function install(
   let recoveryFailureInstalled = false;
 
   function blockRecoveryBoundary(label: string): void {
-    console.log(`__bananadb_recovery_block__:${label}`);
+    console.log(`__swiftletdb_recovery_block__:${label}`);
     const until = performance.now() + 30_000;
     while (performance.now() < until) {
       // Harness-only: hold the migration task so the test can interrupt it.
@@ -1560,7 +1560,7 @@ export function install(
         armed = false;
         request.onsuccess = () => {
           Reflect.set(target, "__offlineMidTransactionBlocked", true);
-          console.log("__bananadb_mid_transaction_blocked__");
+          console.log("__swiftletdb_mid_transaction_blocked__");
           const until = performance.now() + 2_000;
           while (performance.now() < until) {
             // Harness-only: keep the transaction active after one request
@@ -1599,7 +1599,7 @@ export function install(
 
   function blockFaultBoundary(label: FaultPutBoundary): void {
     Reflect.set(target, "__offlineFaultBoundary", label);
-    console.log(`__bananadb_fault_boundary__:${label}`);
+    console.log(`__swiftletdb_fault_boundary__:${label}`);
     const until = performance.now() + faultBlockMs;
     while (performance.now() < until) {
       // Harness-only: hold the page task at the requested IDB boundary so the
@@ -1684,7 +1684,7 @@ export function install(
       if (initial) return;
       unsubscribe();
       const settled = latestPending !== null && settledBatches.has(latestPending);
-      console.log(`__bananadb_fault_notified__:${db.version}:settled=${String(settled)}`);
+      console.log(`__swiftletdb_fault_notified__:${db.version}:settled=${String(settled)}`);
       const until = performance.now() + waitMs;
       while (performance.now() < until) {
         // Hold the page in delivery so the caller promise cannot settle.
@@ -2062,7 +2062,7 @@ export function install(
     return query.exec();
   }
 
-  target.__bananadbOffline = {
+  target.__swiftletdbOffline = {
     probe() {
       return api.probeOfflineSupport();
     },

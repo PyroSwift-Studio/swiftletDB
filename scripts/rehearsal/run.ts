@@ -876,7 +876,7 @@ function renderMarkdown(summary: {
     )
     .join("\n");
   const screenshotRows = summary.screenshots.map((file) => `- [${basename(file)}](${file})`).join("\n");
-  return `# bananaDB offline rehearsal
+  return `# swiftletDB offline rehearsal
 
 - Generated: ${summary.generatedAt}
 - Last observed result: **${summary.result}**
@@ -921,7 +921,7 @@ async function main(): Promise<void> {
   const out = options.out;
   await mkdir(join(out, "screenshots"), { recursive: true });
   await mkdir(join(out, "backups"), { recursive: true });
-  const workspace = await mkdtemp(join(tmpdir(), "bananadb-rehearsal-"));
+  const workspace = await mkdtemp(join(tmpdir(), "swiftletdb-rehearsal-"));
 
   const steps: StepResult[] = [];
   const screenshots: string[] = [];
@@ -1012,7 +1012,7 @@ async function main(): Promise<void> {
         await writeFile(
           join(consumer, "package.json"),
           JSON.stringify(
-            { name: "bananadb-rehearsal-consumer", private: true, version: "0.0.0", type: "module" },
+            { name: "swiftletdb-rehearsal-consumer", private: true, version: "0.0.0", type: "module" },
             null,
             2,
           ),
@@ -1070,11 +1070,11 @@ async function main(): Promise<void> {
           logLevel: "silent",
         });
         const inputs = Object.keys(result.metafile?.inputs ?? {});
-        if (!inputs.some((input) => input.includes("node_modules/@ee-/bananadb/dist/offline/index.js"))) {
-          throw new Error("The app bundle did not resolve @ee-/bananadb/offline from the installed tarball");
+        if (!inputs.some((input) => input.includes("node_modules/swiftletdb/dist/offline/index.js"))) {
+          throw new Error("The app bundle did not resolve swiftletdb/offline from the installed tarball");
         }
-        if (!inputs.some((input) => input.includes("node_modules/@ee-/bananadb/dist/"))) {
-          throw new Error("The app bundle has no packed @ee-/bananadb entry");
+        if (!inputs.some((input) => input.includes("node_modules/swiftletdb/dist/"))) {
+          throw new Error("The app bundle has no packed swiftletdb entry");
         }
         if (inputs.some((input) => input.includes("/src/"))) {
           throw new Error("The app bundle resolved source files instead of the packed dist");
@@ -1095,7 +1095,7 @@ async function main(): Promise<void> {
           filename: manifest.filename,
           sha256: sha256(tarballBytes),
           bytes: tarballBytes.byteLength,
-          bundleInputs: inputs.filter((input) => input.includes("@ee-/bananadb")),
+          bundleInputs: inputs.filter((input) => input.includes("swiftletdb")),
         };
       },
     );
@@ -1712,7 +1712,7 @@ async function main(): Promise<void> {
               value: function (...args) {
                 if (armed && this.name === "meta") {
                   armed = false;
-                  console.log("__bananadb_rehearsal_migration_block__:before-meta");
+                  console.log("__swiftletdb_rehearsal_migration_block__:before-meta");
                   const until = performance.now() + 15000;
                   while (performance.now() < until) {}
                 }
@@ -1723,7 +1723,7 @@ async function main(): Promise<void> {
         );
         const signal = new Promise<void>((resolve) => {
           blocked.on("console", (message) => {
-            if (message.text().startsWith("__bananadb_rehearsal_migration_block__")) {
+            if (message.text().startsWith("__swiftletdb_rehearsal_migration_block__")) {
               resolve();
             }
           });

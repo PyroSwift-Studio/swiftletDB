@@ -18,17 +18,17 @@ export interface ScenarioRow {
 
 export const DEFAULT_DIFFERENTIAL_SEEDS: readonly number[] = [1, 42, 20261202];
 
-// BANANADB_SEEDS=1,2,3 overrides the seed list in Node and, via esbuild define, in the browser bundle.
+// SWIFTLETDB_SEEDS=1,2,3 overrides the seed list in Node and, via esbuild define, in the browser bundle.
 export function parseSeedList(raw: string | undefined): readonly number[] {
   if (raw === undefined || raw.trim() === "") return DEFAULT_DIFFERENTIAL_SEEDS;
   return raw.split(",").map((part) => {
     const text = part.trim();
-    if (!/^\d+$/.test(text)) throw new Error(`BANANADB_SEEDS: invalid seed "${text}"`);
+    if (!/^\d+$/.test(text)) throw new Error(`SWIFTLETDB_SEEDS: invalid seed "${text}"`);
     return Number(text);
   });
 }
 
-export const DIFFERENTIAL_SEEDS: readonly number[] = parseSeedList(process.env.BANANADB_SEEDS);
+export const DIFFERENTIAL_SEEDS: readonly number[] = parseSeedList(process.env.SWIFTLETDB_SEEDS);
 export const DIFFERENTIAL_STEPS = 120;
 
 interface Probe {

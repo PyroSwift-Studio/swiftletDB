@@ -80,7 +80,7 @@ class LokiStore implements BenchStore {
   readonly #collection: Loki.Collection<BenchRecord>;
 
   constructor() {
-    const db = new Loki("bananadb-bench.db");
+    const db = new Loki("swiftletdb-bench.db");
     this.#collection = db.addCollection<BenchRecord>("orders", {
       indices: ["id"],
       clone: true,

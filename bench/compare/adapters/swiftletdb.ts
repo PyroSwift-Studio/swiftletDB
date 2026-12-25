@@ -7,13 +7,13 @@ const pkg = JSON.parse(
   readFileSync(fileURLToPath(new URL("../../../package.json", import.meta.url)), "utf8"),
 ) as { version: string };
 
-export function createBananaAdapter(): CompareAdapter {
+export function createSwiftletAdapter(): CompareAdapter {
   let collection: Collection<BenchRow> | undefined;
   let unsubscribe: (() => void) | undefined;
 
   return {
-    name: "bananadb",
-    label: "bananaDB",
+    name: "swiftletdb",
+    label: "swiftletDB",
     model: "sync in-memory",
     version: pkg.version,
     setup(rows, onDelivery) {
@@ -35,7 +35,7 @@ export function createBananaAdapter(): CompareAdapter {
     },
     update(id, amount) {
       if (!collection!.update(id, { amount })) {
-        throw new Error(`bananaDB update missed ${id}`);
+        throw new Error(`swiftletDB update missed ${id}`);
       }
     },
     teardown() {

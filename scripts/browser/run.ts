@@ -24,12 +24,12 @@ let result: BrowserCheckResult;
 try {
   result = await runBrowserBundle({
     entryPoint: join(root, "scripts/browser/entry.ts"),
-    resultKey: "__bananadbBrowser",
+    resultKey: "__swiftletdbBrowser",
     label: "Browser test",
     define: {
-      // Parsed in Node first: an invalid BANANADB_SEEDS fails here with the parse error
+      // Parsed in Node first: an invalid SWIFTLETDB_SEEDS fails here with the parse error
       // instead of surfacing later as a browser result timeout.
-      "process.env.BANANADB_SEEDS": JSON.stringify(DIFFERENTIAL_SEEDS.join(",")),
+      "process.env.SWIFTLETDB_SEEDS": JSON.stringify(DIFFERENTIAL_SEEDS.join(",")),
     },
     validate(value) {
       if (!isBrowserCheckResult(value)) {

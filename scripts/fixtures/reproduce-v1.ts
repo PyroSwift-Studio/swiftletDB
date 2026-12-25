@@ -82,7 +82,7 @@ try {
   const url = `${server.url}/`;
   const origin = new URL(url).origin;
 
-  const channel = process.env.BANANADB_FIXTURE_CHANNEL ?? "chrome";
+  const channel = process.env.SWIFTLETDB_FIXTURE_CHANNEL ?? "chrome";
   context = await chromium.launchPersistentContext(profile, {
     headless: true,
     channel,

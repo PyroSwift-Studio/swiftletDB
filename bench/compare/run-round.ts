@@ -12,7 +12,7 @@ import {
   type CompareAdapter,
   type TopEntry,
 } from "./shared.js";
-import { createBananaAdapter } from "./adapters/bananadb.js";
+import { createSwiftletAdapter } from "./adapters/swiftletdb.js";
 import { createNativeMapAdapter } from "./adapters/native-map.js";
 import { createTinyBaseAdapter } from "./adapters/tinybase.js";
 import { createLokiAdapter } from "./adapters/lokijs.js";
@@ -20,8 +20,8 @@ import { createRxDbAdapter } from "./adapters/rxdb.js";
 
 function createAdapter(name: string): CompareAdapter {
   switch (name) {
-    case "bananadb":
-      return createBananaAdapter();
+    case "swiftletdb":
+      return createSwiftletAdapter();
     case "native-map":
       return createNativeMapAdapter();
     case "tinybase":
@@ -51,9 +51,9 @@ function heapAfterGc(): number | null {
 
 const adapterName = process.argv[2];
 const round = Number(process.argv[3] ?? "1");
-const outPath = process.env.BANANADB_COMPARE_OUT;
+const outPath = process.env.SWIFTLETDB_COMPARE_OUT;
 if (!adapterName || !outPath) {
-  throw new Error("Usage: run-round.ts <adapter> <round> with BANANADB_COMPARE_OUT");
+  throw new Error("Usage: run-round.ts <adapter> <round> with SWIFTLETDB_COMPARE_OUT");
 }
 
 const adapter = createAdapter(adapterName);
