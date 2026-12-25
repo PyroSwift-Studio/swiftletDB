@@ -15,25 +15,21 @@ export function compareKeys(a: Key, b: Key): number {
   return 0;
 }
 
-/** Ranks present scalars with the v0.1 query order: null, boolean, number, string. */
-export function scalarRank(value: Scalar): number {
+/** Ranks query values: missing, null, boolean, number, string. */
+export function scalarRank(value: Scalar | undefined): number {
+  if (value === undefined) return 0;
   if (value === null) return 1;
   if (typeof value === "boolean") return 2;
   if (typeof value === "number") return 3;
   return 4;
 }
 
-function valueRank(record: Row, field: string): number {
-  if (!hasOwn.call(record, field)) return 0;
-  return scalarRank(record[field]);
-}
-
-/** Compares two present scalar values in ascending v0.1 query order. */
-export function compareScalars(a: Scalar, b: Scalar): number {
+/** Compares two scalar values (missing sorts first) in ascending v0.1 query order. */
+export function compareScalars(a: Scalar | undefined, b: Scalar | undefined): number {
   const rankA = scalarRank(a);
   const rankB = scalarRank(b);
   if (rankA !== rankB) return rankA - rankB;
-  if (rankA === 1) return 0;
+  if (rankA < 2) return 0;
   if (rankA === 2) {
     if (a === b) return 0;
     return a === false ? -1 : 1;
@@ -53,11 +49,7 @@ export function compareScalars(a: Scalar, b: Scalar): number {
 }
 
 export function compareField(a: Row, b: Row, field: string): number {
-  const rankA = valueRank(a, field);
-  const rankB = valueRank(b, field);
-  if (rankA !== rankB) return rankA - rankB;
-  if (rankA < 2) return 0;
-  return compareScalars(a[field], b[field]);
+  return compareScalars(hasField(a, field) ? a[field] : undefined, hasField(b, field) ? b[field] : undefined);
 }
 
 export function hasField(record: Row, field: string): boolean {

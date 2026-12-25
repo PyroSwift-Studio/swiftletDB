@@ -3,7 +3,7 @@
   <img alt="swiftletDB" src="docs/assets/logo-light.svg" width="210" height="44" />
 </picture>
 
-An in-memory database for JavaScript (~7.4 KiB gzipped).
+An in-memory database for JavaScript (~7.5 KiB gzipped).
 
 Zero dependencies. Live queries, atomic batches, optional IndexedDB persistence.
 

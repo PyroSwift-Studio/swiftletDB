@@ -1,4 +1,4 @@
-import { compareField, compareKeys } from "./order.js";
+import { compareField, compareKeys, compareScalars, hasField } from "./order.js";
 import { rowMatches } from "./predicate.js";
 import {
   isRangeIndexEnabled,
@@ -10,13 +10,14 @@ import {
 import type { QuerySubscriptionHost } from "./subscription.js";
 import { TopKSubscription } from "./top-k.js";
 import type { Key, Query, Range, Row, Scalar } from "./types.js";
-import { copyRecord, snapshotConditions } from "./validate.js";
+import { copyRecord, isScalar, snapshotConditions, validateKey } from "./validate.js";
 
 type RecordSource = () => Iterable<readonly [Key, Row]>;
 
 interface QueryOrder {
   readonly field: string;
   readonly direction: "asc" | "desc";
+  readonly cursor?: readonly [Scalar | undefined, Key];
 }
 
 export class QueryImpl<T extends { readonly id: Key }> implements Query<T> {
@@ -102,6 +103,17 @@ export class QueryImpl<T extends { readonly id: Key }> implements Query<T> {
     );
   }
 
+  after(value: Scalar | undefined, key: Key): Query<T> {
+    const order = this.#order;
+    if (order === undefined) throw new Error("Query after requires orderBy");
+    if (value !== undefined && !isScalar(value)) throw new Error("Query cursor value must be a scalar or undefined");
+    validateKey(key, "Query cursor key");
+    return new QueryImpl<T>(
+      this.#source, this.#host, this.#conditions, { ...order, cursor: [value, key] },
+      this.#limit, this.#ranges, this.#indexAccess,
+    );
+  }
+
   subscribe(
     listener: (rows: T[]) => void,
     onError?: (error: unknown) => void,
@@ -138,6 +150,7 @@ export class QueryImpl<T extends { readonly id: Key }> implements Query<T> {
     const access = this.#indexAccess;
     if (
       order === undefined ||
+      order.cursor !== undefined ||
       limit === undefined ||
       limit < 1 ||
       access === undefined ||
@@ -183,13 +196,13 @@ export class QueryImpl<T extends { readonly id: Key }> implements Query<T> {
 
   exec(): T[] {
     const rows: Array<readonly [Key, Row]> = [];
-    const indexed = this.#visitMatches((key, row) => {
+    const indexed = this.#visitMatches((key, row, ordered) => {
       rows.push([key, row]);
-      return true;
+      return !ordered || this.#limit === undefined || rows.length < this.#limit;
     });
 
     const order = this.#order;
-    if (order !== undefined && (!indexed || order.direction === "desc")) {
+    if (order !== undefined && !indexed) {
       rows.sort((a, b) => {
         const primary = compareField(a[1], b[1], order.field);
         if (primary !== 0) {
@@ -207,55 +220,48 @@ export class QueryImpl<T extends { readonly id: Key }> implements Query<T> {
     return visible.map(([, row]) => copyRecord(row) as T);
   }
 
-  /**
-   * Walks matching entries in execution order, stopping when `visit` returns
-   * false. Returns whether the range index already supplied ascending order.
-   */
-  #visitMatches(visit: (key: Key, row: Row) => boolean): boolean {
+  /** Walk matching rows; true means the index supplied query order. */
+  #visitMatches(visit: (key: Key, row: Row, ordered?: boolean) => boolean): boolean {
     const ranges = this.#ranges;
     const order = this.#order;
+    const access = this.#indexAccess;
+    const narrow = order && isRangeIndexEnabled() && ranges.find(range => range.field === order.field);
+    const matches = (key: Key, row: Row) => {
+      if (!rowMatches(row, this.#conditions, ranges)) return false;
+      if (!order?.cursor) return true;
+      const [value, cursorKey] = order.cursor;
+      const primary = compareScalars(hasField(row, order.field) ? row[order.field] : undefined, value);
+      return primary === 0 ? compareKeys(key, cursorKey) > 0
+        : order.direction === "asc" ? primary > 0 : primary < 0;
+    };
 
-    const equality = this.#indexAccess?.equality;
-    if (this.#conditions.length > 0 && equality !== undefined) {
+    const equality = access?.equality;
+    if (!(order?.cursor && narrow) && this.#conditions.length > 0 && equality !== undefined) {
       const keys = equality(this.#conditions);
       if (keys !== undefined) {
-        const rowsOf = this.#indexAccess!.rows();
+        const rows = access!.rows();
         for (const key of keys) {
-          const row = rowsOf.get(key);
-          if (row !== undefined && rowMatches(row, this.#conditions, ranges)) {
-            if (!visit(key, row)) return false;
-          }
+          const row = rows.get(key);
+          if (row !== undefined && matches(key, row) && !visit(key, row)) break;
         }
         return false;
       }
     }
-
-    if (ranges.length > 0 && order !== undefined) {
-      const access = this.#indexAccess;
-      if (access !== undefined && isRangeIndexEnabled()) {
-        const narrow = ranges.find((range) => range.field === order.field);
-        if (narrow !== undefined) {
-          const rowsOf = access.rows();
-          const index = access.index(order.field);
-          const [start, end] = index.select(rowsOf, narrow.lower, narrow.upper);
-          rangeIndexStats.indexedQueries += 1;
-          for (let position = start; position < end; position += 1) {
-            const key = index.keyAt(position);
-            const row = rowsOf.get(key);
-            if (row !== undefined && rowMatches(row, this.#conditions, ranges)) {
-              if (!visit(key, row)) return true;
-            }
-          }
-          return true;
-        }
+    if (narrow && order && access) {
+      const rows = access.rows();
+      const index = access.index(order.field);
+      index.ensureBuilt(rows);
+      rangeIndexStats.indexedQueries += 1;
+      for (const position of index.iterate(order.direction, narrow.lower, narrow.upper, order.cursor)) {
+        const key = index.keyAt(position);
+        const row = rows.get(key);
+        if (row !== undefined && rowMatches(row, this.#conditions, ranges) && !visit(key, row, true)) break;
       }
+      return true;
     }
-
     if (ranges.length > 0) rangeIndexStats.fullScanQueries += 1;
-    for (const entry of this.#source()) {
-      if (rowMatches(entry[1], this.#conditions, ranges)) {
-        if (!visit(entry[0], entry[1])) return false;
-      }
+    for (const [key, row] of this.#source()) {
+      if (matches(key, row) && !visit(key, row)) break;
     }
     return false;
   }

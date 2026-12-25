@@ -137,56 +137,37 @@ export class RangeIndex {
     return this.#keys[position]!;
   }
 
-  valueAt(position: number): Scalar {
-    return this.#values[position]!;
-  }
-
-  /**
-   * Half-open `[start, end)` window of positions whose value satisfies both
-   * bounds, in ascending field order.
-   */
-  select(
-    rows: RowMap,
-    lower: RangeBound | undefined,
-    upper: RangeBound | undefined,
-  ): readonly [number, number] {
-    this.ensureBuilt(rows);
-    const start = lower === undefined ? 0 : this.#lowerBound(lower);
-    const end = upper === undefined ? this.#keys.length : this.#upperBound(upper);
-    return start >= end ? [start, start] : [start, end];
-  }
-
-  /**
-   * Lazily walks positions in query order within both bounds.
-   * Ascending is value then key; descending is value descending with key
-   * ascending inside each equal-value group.
-   */
+  /** Ordered positions within bounds, optionally strictly after a cursor. */
   *iterate(
     direction: "asc" | "desc",
     lower: RangeBound | undefined,
     upper: RangeBound | undefined,
+    cursor?: readonly [Scalar | undefined, Key],
   ): IterableIterator<number> {
     const values = this.#values;
-    const start = lower === undefined ? 0 : this.#lowerBound(lower);
-    const end = upper === undefined ? this.#keys.length : this.#upperBound(upper);
-    if (start >= end) return;
-    if (direction === "asc") {
-      for (let position = start; position < end; position += 1) {
-        yield position;
+    let start = lower === undefined ? 0 : this.#position(lower.value, undefined, !lower.inclusive);
+    let end = upper === undefined ? values.length : this.#position(upper.value, undefined, upper.inclusive);
+    if (cursor !== undefined) {
+      const [value, key] = cursor;
+      const after = this.#position(value, key, true);
+      if (direction === "asc") {
+        start = Math.max(start, after);
+      } else {
+        const groupEnd = Math.min(end, this.#position(value, undefined, true));
+        for (let i = Math.max(start, after); i < groupEnd; ++i) yield i;
+        end = Math.min(end, this.#position(value));
       }
+    }
+    if (direction === "asc") {
+      for (let i = start; i < end; ++i) yield i;
       return;
     }
-    let position = end;
-    while (position > start) {
-      const value = values[position - 1]!;
-      let groupStart = position - 1;
-      while (groupStart > start && compareScalars(values[groupStart - 1]!, value) === 0) {
-        groupStart -= 1;
-      }
-      for (let groupPosition = groupStart; groupPosition < position; groupPosition += 1) {
-        yield groupPosition;
-      }
-      position = groupStart;
+    while (end > start) {
+      const value = values[end - 1]!;
+      let groupStart = end - 1;
+      while (groupStart > start && compareScalars(values[groupStart - 1]!, value) === 0) --groupStart;
+      for (let i = groupStart; i < end; ++i) yield i;
+      end = groupStart;
     }
   }
 
@@ -221,55 +202,27 @@ export class RangeIndex {
     if (newValue !== undefined) this.#insert(newValue, id);
   }
 
-  #lowerBound(bound: RangeBound): number {
-    const values = this.#values;
+  #position(value: Scalar | undefined, key?: Key, exclusive = false): number {
     let low = 0;
-    let high = values.length;
+    let high = this.#keys.length;
     while (low < high) {
       const middle = (low + high) >>> 1;
-      const order = compareScalars(values[middle]!, bound.value);
-      if (order > 0 || (order === 0 && bound.inclusive)) high = middle;
-      else low = middle + 1;
-    }
-    return low;
-  }
-
-  #upperBound(bound: RangeBound): number {
-    const values = this.#values;
-    let low = 0;
-    let high = values.length;
-    while (low < high) {
-      const middle = (low + high) >>> 1;
-      const order = compareScalars(values[middle]!, bound.value);
-      if (order > 0 || (order === 0 && !bound.inclusive)) high = middle;
-      else low = middle + 1;
-    }
-    return low;
-  }
-
-  #entryPosition(value: Scalar, key: Key): number {
-    const keys = this.#keys;
-    const values = this.#values;
-    let low = 0;
-    let high = keys.length;
-    while (low < high) {
-      const middle = (low + high) >>> 1;
-      const primary = compareScalars(values[middle]!, value);
-      const order = primary !== 0 ? primary : compareKeys(keys[middle]!, key);
-      if (order < 0) low = middle + 1;
+      const primary = compareScalars(this.#values[middle]!, value);
+      const order = primary || (key === undefined ? 0 : compareKeys(this.#keys[middle]!, key));
+      if (order < 0 || (exclusive && order === 0)) low = middle + 1;
       else high = middle;
     }
     return low;
   }
 
   #insert(value: Scalar, key: Key): void {
-    const position = this.#entryPosition(value, key);
+    const position = this.#position(value, key);
     this.#keys.splice(position, 0, key);
     this.#values.splice(position, 0, value);
   }
 
   #remove(value: Scalar, key: Key): void {
-    const position = this.#entryPosition(value, key);
+    const position = this.#position(value, key);
     if (
       this.#keys[position] === key &&
       compareScalars(this.#values[position]!, value) === 0
