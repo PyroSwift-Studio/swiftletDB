@@ -2,6 +2,8 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createDb, type Key, type Query, type Scalar } from "../../src/index.js";
 import { QueryImpl } from "../../src/query.js";
+import { RangeIndex, type RangeIndexAccess } from "../../src/range-index.js";
+import { SubscriptionStore } from "../../src/subscription.js";
 
 type Row = { readonly id: Key; [field: string]: Scalar };
 
@@ -407,4 +409,50 @@ test("transaction counts see staged rows and cannot outlive the batch", () => {
   assert.throws(() => escaped.count(), /no longer active/);
   assert.throws(() => escaped.exists(), /no longer active/);
   assert.equal(rows.where({ state: "ready" }).count(), 1);
+});
+
+test("creates an incremental top-K plan without scanning rows again", () => {
+  class TrackingRows extends Map<Key, Row> {
+    scans = 0;
+    override values() {
+      this.scans += 1;
+      return super.values();
+    }
+  }
+
+  const rows = new TrackingRows();
+  rows.set("a", { id: "a", amount: 2 });
+  rows.set("b", { id: "b", amount: 1 });
+  const index = new RangeIndex("amount");
+  const access: RangeIndexAccess = {
+    name: "rows",
+    rows: () => rows,
+    index: () => index,
+  };
+  const store = new SubscriptionStore();
+  const host = {
+    supportsIncrementalTopK: true,
+    subscribe: store.subscribe.bind(store),
+  };
+  let sourceCalls = 0;
+  const query = new QueryImpl<Row>(
+    () => { sourceCalls += 1; return rows; },
+    host,
+    [],
+    { field: "amount", direction: "asc" },
+    1,
+    [],
+    access,
+  );
+
+  let delivered: Row[] | undefined;
+  const unsubscribe = query.subscribe((result) => {
+    delivered = result;
+  });
+
+  assert.deepEqual(delivered, [{ id: "b", amount: 1 }]);
+  assert.equal(rows.scans, 0);
+  assert.equal(sourceCalls, 0);
+  assert.equal(index.entryCount(rows), 2);
+  unsubscribe();
 });

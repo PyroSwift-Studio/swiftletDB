@@ -5,6 +5,8 @@ import { copyRecord } from "./validate.js";
 
 /** Optional incremental delivery for supported ordered top-K queries. */
 export interface IncrementalSubscription {
+  /** Initial rows in delivery order, when cheaper than full re-execution. */
+  initial(): Row[];
   reset(rows: readonly Row[]): void;
   update(changes: CommitChanges): Row[] | undefined;
 }
@@ -77,7 +79,7 @@ export class SubscriptionStore implements QuerySubscriptionHost {
       throw new Error("Subscription onError must be a function");
     }
 
-    const initial = evaluate();
+    const initial = incremental === undefined ? evaluate() : incremental.initial();
     const subscription: Subscription = {
       active: true,
       evaluate,
@@ -86,7 +88,6 @@ export class SubscriptionStore implements QuerySubscriptionHost {
       onError,
       lastResult: initial,
     };
-    incremental?.reset(initial);
     this.#subscriptions.add(subscription);
 
     const outerDelivery = this.#delivering;

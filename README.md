@@ -3,7 +3,7 @@
   <img alt="swiftletDB" src="docs/assets/logo-light.svg" width="210" height="44" />
 </picture>
 
-A 7 KB in-memory database for JavaScript (gzipped).
+An in-memory database for JavaScript (~7.4 KiB gzipped).
 
 Zero dependencies. Live queries, atomic batches, optional IndexedDB persistence.
 
@@ -34,7 +34,7 @@ players.update("ada", { score: 300 });
 
 ## Performance
 
-**0.016 ms** median live top-50 update, 100,000 rows (inherited 1.1.0 core, Apple M5 Max). [Benchmark details](bench/COMPARE.md).
+**0.016 ms** median incumbent-row update in a live top-50 query, 100,000 rows (historical 1.1.0 core, Apple M5 Max). [Benchmark details](bench/COMPARE.md).
 
 ## Need persistence?
 

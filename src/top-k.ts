@@ -1,5 +1,5 @@
 import type { CommitChanges, RowMap } from "./internal.js";
-import { hasField } from "./order.js";
+import { compareField, compareKeys, hasField } from "./order.js";
 import { rowMatches } from "./predicate.js";
 import {
   isRangeIndexEnabled,
@@ -72,6 +72,11 @@ export class TopKSubscription implements IncrementalSubscription {
     topKStats.plans += 1;
   }
 
+  initial(): Row[] {
+    this.#rebuild();
+    return this.#currentRows();
+  }
+
   reset(rows: readonly Row[]): void {
     this.#keys = rows.map((row) => row.id as Key);
     this.#cached = new Set(this.#keys);
@@ -107,16 +112,24 @@ export class TopKSubscription implements IncrementalSubscription {
     }
 
     let rebuild = false;
+    const boundaryKey = this.#keys.at(-1);
+    const boundary = this.#keys.length < this.#limit || boundaryKey === undefined
+      ? undefined : this.#rows().get(boundaryKey);
     for (const [id, delta] of deltas) {
       if (this.#cached.has(id)) {
         rebuild = true;
-        continue;
+        break;
       }
-      if (
-        delta.after !== undefined &&
-        rowMatches(delta.after, this.#conditions, this.#ranges)
-      ) {
+      if (delta.after === undefined || !rowMatches(delta.after, this.#conditions, this.#ranges)) continue;
+      if (boundary === undefined) {
         rebuild = true;
+        break;
+      }
+      const order = compareField(delta.after, boundary, this.#field);
+      if (order === 0 ? compareKeys(id, boundaryKey!) < 0
+        : this.#direction === "asc" ? order < 0 : order > 0) {
+        rebuild = true;
+        break;
       }
     }
 
