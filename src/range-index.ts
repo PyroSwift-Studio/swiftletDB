@@ -1,4 +1,4 @@
-import type { RowMap } from "./internal.js";
+import type { RowDelta, RowMap } from "./internal.js";
 import { compareKeys, compareScalars, hasField } from "./order.js";
 import type { Key, Row, Scalar } from "./types.js";
 import { snapshotBounds } from "./validate.js";
@@ -190,16 +190,35 @@ export class RangeIndex {
     }
   }
 
+  applyCommit(rows: RowMap, deltas: ReadonlyMap<Key, RowDelta>): void {
+    if (!this.#built) return;
+    // Crossover measured by bench/batch-index.mjs.
+    const rebuildThreshold = 1024;
+    if (deltas.size >= rebuildThreshold) {
+      let changed = 0;
+      for (const { before, after } of deltas.values()) {
+        if (this.#indexedValue(before) !== this.#indexedValue(after) && ++changed === rebuildThreshold) {
+          this.rebuild(rows);
+          return;
+        }
+      }
+      if (changed === 0) return;
+    }
+    for (const [id, { before, after }] of deltas) this.applyDelta(id, before, after);
+  }
+
+  #indexedValue(row: Row | undefined): Scalar | undefined {
+    return row !== undefined && hasField(row, this.#field) ? row[this.#field] : undefined;
+  }
+
   /** Keeps a built index exact after one committed insert, update, or delete. */
   applyDelta(id: Key, before: Row | undefined, after: Row | undefined): void {
     if (!this.#built) return;
-    const beforeHas = before !== undefined && hasField(before, this.#field);
-    const afterHas = after !== undefined && hasField(after, this.#field);
-    if (beforeHas && afterHas && before[this.#field] === after[this.#field]) {
-      return;
-    }
-    if (beforeHas) this.#remove(before[this.#field], id);
-    if (afterHas) this.#insert(after[this.#field], id);
+    const oldValue = this.#indexedValue(before);
+    const newValue = this.#indexedValue(after);
+    if (oldValue === newValue) return;
+    if (oldValue !== undefined) this.#remove(oldValue, id);
+    if (newValue !== undefined) this.#insert(newValue, id);
   }
 
   #lowerBound(bound: RangeBound): number {

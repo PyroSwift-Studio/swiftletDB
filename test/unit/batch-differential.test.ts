@@ -104,3 +104,53 @@ test("bulk commits below and above the rebuild threshold match the scanned range
     setRangeIndexEnabled(true);
   }
 });
+
+test("large commits rebuild only indexes that cross the field-change threshold", () => {
+  type Item = { readonly id: number; amount: number; priority: number; note: string };
+  const db = createDb();
+  const items = db.createCollection<Item>("items");
+  const n = 1300;
+  db.batch(tx => {
+    const table = tx.collection<Item>("items");
+    for (let id = 0; id < n; ++id) table.insert({ id, amount: id % 7, priority: id, note: "a" });
+  });
+  const byAmount = items.range("amount", { gte: -1 }).orderBy("amount", "asc");
+  const byPriority = items.range("priority", { gte: -1 }).orderBy("priority", "desc");
+  const originalAmount = byAmount.exec().map(row => row.id);
+  const originalPriority = byPriority.exec().map(row => row.id);
+  const originalRebuild = RangeIndex.prototype.rebuild;
+  let rebuilds = 0;
+  RangeIndex.prototype.rebuild = function (rows) {
+    rebuilds++;
+    originalRebuild.call(this, rows);
+    assert.equal(this.entryCount(rows), n);
+  };
+  try {
+    db.batch(tx => {
+      const table = tx.collection<Item>("items");
+      for (let id = 0; id < n; ++id) table.update(id, { note: "b" });
+    });
+    assert.equal(rebuilds, 0);
+    assert.deepEqual(byAmount.exec().map(row => row.id), originalAmount);
+    assert.deepEqual(byPriority.exec().map(row => row.id), originalPriority);
+
+    db.batch(tx => {
+      const table = tx.collection<Item>("items");
+      for (let id = 0; id < n; ++id) table.update(id, id === 2 ? { note: "c", amount: -1 } : { note: "c" });
+    });
+    assert.equal(rebuilds, 0);
+    assert.deepEqual(byAmount.exec().map(row => row.id), [2, ...originalAmount.filter(id => id !== 2)]);
+    assert.deepEqual(byPriority.exec().map(row => row.id), originalPriority);
+
+    db.batch(tx => {
+      const table = tx.collection<Item>("items");
+      for (let id = 0; id < n; ++id) table.update(id, { priority: n - id });
+    });
+    assert.equal(rebuilds, 1);
+    assert.deepEqual(byPriority.exec().map(row => row.id), [...originalPriority].reverse());
+    assert.equal(byAmount.count(), n);
+    assert.equal(byPriority.count(), n);
+  } finally {
+    RangeIndex.prototype.rebuild = originalRebuild;
+  }
+});

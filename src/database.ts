@@ -37,10 +37,6 @@ import {
   validateKey,
 } from "./validate.js";
 
-// At 1,024 changes, rebuilding beat splicing across 10k–100k indexed rows
-// in bench/batch-index.mjs. Smaller commits keep their incremental path.
-const RANGE_INDEX_REBUILD_THRESHOLD = 1024;
-
 interface CommitListener {
   active: boolean;
   readonly listener: (commit: CommitEvent) => void;
@@ -338,16 +334,8 @@ export class DatabaseImpl implements Database, QuerySubscriptionHost {
       }
       const indexes = this.#rangeIndexes.get(name);
       if (indexes !== undefined) {
-        if (deltas.size >= RANGE_INDEX_REBUILD_THRESHOLD) {
-          const rows = this.rowsOf(name);
-          for (const index of indexes.values()) index.rebuild(rows);
-        } else {
-          for (const index of indexes.values()) {
-            for (const [id, delta] of deltas) {
-              index.applyDelta(id, delta.before, delta.after);
-            }
-          }
-        }
+        const rows = this.rowsOf(name);
+        for (const index of indexes.values()) index.applyCommit(rows, deltas);
       }
       const equality = this.#equalityIndexes.get(name);
       if (equality !== undefined) {

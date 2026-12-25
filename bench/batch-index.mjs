@@ -1,4 +1,4 @@
-// node --expose-gc bench/batch-index.mjs [path/to/dist]
+// node --expose-gc bench/batch-index.mjs [path/to/dist] [--metadata-only]
 // Local synthetic comparison. Run separately against the baseline and candidate.
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -45,7 +45,7 @@ function maintenance(rows, changes, mode) {
     if (mode === "rebuild") index.rebuild(map);
   });
 }
-function commit(rows, changes) {
+function commit(rows, changes, kind = "amount") {
   const db = createDb();
   const table = db.createCollection("orders");
   db.batch(tx => {
@@ -57,7 +57,13 @@ function commit(rows, changes) {
   return timed(rep => db.batch(tx => {
     const target = tx.collection("orders");
     for (const change of changes) {
-      target.update(change.id, { amount: rep % 2 === 0 ? change.next : change.old });
+      const patch = kind === "amount"
+        ? { amount: rep % 2 === 0 ? change.next : change.old }
+        : { note: rep % 2 === 0 ? "a" : "b" };
+      if (kind === "one-indexed" && change === changes[0]) {
+        patch.amount = rep % 2 === 0 ? change.next : change.old;
+      }
+      target.update(change.id, patch);
     }
   }));
 }
@@ -80,7 +86,7 @@ function retained() {
   return { before, after, indexBytes: after - before };
 }
 const results = [];
-for (const n of sizes) {
+for (const n of process.argv.includes("--metadata-only") ? [] : sizes) {
   const rows = makeRows(n);
   for (const m of batches) {
     const changes = updates(rows, m);
@@ -93,8 +99,16 @@ for (const n of sizes) {
   }
   global.gc();
 }
-const memory = Array.from({ length: 3 }, retained);
+const metadata = [];
+for (const n of sizes) {
+  const rows = makeRows(n);
+  const changes = updates(rows, 2048);
+  for (const kind of ["metadata", "one-indexed"]) {
+    metadata.push({ rows: n, changed: changes.length, kind, commitMs: commit(rows, changes, kind) });
+  }
+}
+const memory = process.argv.includes("--metadata-only") ? [] : Array.from({ length: 3 }, retained);
 console.log(JSON.stringify({
   node: process.version, platform: process.platform, arch: process.arch,
-  cpu: cpus()[0].model, results, memory,
+  cpu: cpus()[0].model, results, metadata, memory,
 }, null, 2));
