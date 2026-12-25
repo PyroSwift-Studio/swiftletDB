@@ -150,6 +150,5 @@ export function snapshotBounds(bounds: unknown): Row {
 }
 
 export function copyRecord(record: Row): Row {
-  // The input has already been validated as flat scalars, so a shallow copy has no aliasing.
-  return Object.fromEntries(Object.entries(record));
+  return { ...record };
 }

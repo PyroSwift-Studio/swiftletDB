@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createDb, type Key, type Query, type Scalar } from "../../src/index.js";
+import { QueryImpl } from "../../src/query.js";
 
 type Row = { readonly id: Key; [field: string]: Scalar };
 
@@ -276,4 +277,134 @@ test("read own properties for __proto__ and constructor", () => {
     keys(rows.where({}).orderBy("constructor", "asc").exec()),
     ["noConstructor", "noProto", "otherProto", "withProto", "withConstructor"],
   );
+});
+
+function seededRows() {
+  const rows = newRows();
+  rows.insert({ id: "a", status: "open", amount: 3 });
+  rows.insert({ id: "b", status: "open", amount: 3 });
+  rows.insert({ id: "c", status: "paid", amount: 1 });
+  rows.insert({ id: "d", status: "open", amount: 2 });
+  rows.insert({ id: "e", status: "open", amount: 3 });
+  rows.insert({ id: "f", amount: 2 });
+  rows.createIndex(["status"]);
+  return rows;
+}
+
+function queryShapes(rows: ReturnType<typeof newRows>): Query<Row>[] {
+  return [
+    rows.where({}),
+    rows.where({ status: "open" }),
+    rows.where({ status: "open", amount: 3 }),
+    rows.where({ status: "open" }).where({ status: "paid" }),
+    rows.where({ status: "missing" }),
+    rows.range("amount", { gte: 2 }),
+    rows.range("amount", { gt: 1, lt: 3 }),
+    rows.range("amount", { gt: 10 }),
+    rows.range("amount", { gte: 2 }).orderBy("amount", "asc"),
+    rows.where({ status: "open" }).range("amount", { gte: 2 }),
+    rows.where({ status: "open" }).orderBy("amount", "desc"),
+    rows.where({}).orderBy("amount", "asc"),
+    rows.where({}).limit(2),
+    rows.where({ status: "open" }).limit(2),
+    rows.where({ status: "open" }).orderBy("amount", "asc").limit(2),
+    rows.where({ status: "open" }).limit(0),
+    rows.where({}).orderBy("amount", "asc").limit(0),
+  ];
+}
+
+test("count equals exec length for every query shape", () => {
+  const rows = seededRows();
+  for (const query of queryShapes(rows)) {
+    assert.equal(query.count(), query.exec().length);
+  }
+
+  const empty = newRows();
+  assert.equal(empty.where({}).count(), 0);
+  assert.equal(empty.where({}).orderBy("value", "asc").limit(2).count(), 0);
+  assert.equal(empty.where({}).exists(), false);
+});
+
+test("exists agrees with count, including an empty limit", () => {
+  const rows = seededRows();
+  for (const query of queryShapes(rows)) {
+    assert.equal(query.exists(), query.count() > 0);
+  }
+  assert.equal(rows.where({ status: "open" }).limit(0).count(), 0);
+  assert.equal(rows.where({ status: "open" }).limit(0).exists(), false);
+});
+
+test("exists stops at the first matching record", () => {
+  const entries: Array<readonly [Key, Row]> = [
+    ["a", { id: "a", status: "paid" }],
+    ["b", { id: "b", status: "open" }],
+    ["c", { id: "c", status: "open" }],
+  ];
+  let visited = 0;
+  const source = function* (): Iterable<readonly [Key, Row]> {
+    for (const entry of entries) {
+      visited += 1;
+      yield entry;
+    }
+  };
+
+  const query = new QueryImpl<Row>(source).where({ status: "open" });
+  assert.equal(query.exists(), true);
+  assert.equal(visited, 2);
+
+  visited = 0;
+  assert.equal(query.limit(0).exists(), false);
+  assert.equal(visited, 0);
+
+  visited = 0;
+  assert.equal(new QueryImpl<Row>(source).where({ status: "missing" }).exists(), false);
+  assert.equal(visited, 3);
+});
+
+test("count and exists do not copy matched rows, while exec does", () => {
+  // A Proxy observes whether the query reads row properties; a plain object would not reveal copies.
+  let ownKeysCalls = 0;
+  let getCalls = 0;
+  const proxy = new Proxy<Row>(
+    { id: "a", status: "open" },
+    {
+      ownKeys(target) {
+        ownKeysCalls += 1;
+        return Reflect.ownKeys(target);
+      },
+      get(target, property, receiver) {
+        getCalls += 1;
+        return Reflect.get(target, property, receiver);
+      },
+    },
+  );
+  const query = new QueryImpl<Row>(function* () {
+    yield ["a", proxy] as const;
+  });
+
+  assert.equal(query.count(), 1);
+  assert.equal(query.exists(), true);
+  assert.equal(ownKeysCalls, 0);
+  assert.equal(getCalls, 0);
+
+  assert.deepEqual(query.exec(), [{ id: "a", status: "open" }]);
+  assert.ok(ownKeysCalls > 0 || getCalls > 0);
+});
+
+test("transaction counts see staged rows and cannot outlive the batch", () => {
+  const db = createDb();
+  const rows = db.createCollection<Row>("jobs");
+  let escaped = rows.where({ state: "ready" });
+  db.batch((tx) => {
+    const jobs = tx.collection<Row>("jobs");
+    escaped = jobs.where({ state: "ready" });
+    assert.equal(escaped.exists(), false);
+    jobs.insert({ id: "a", state: "ready" });
+    assert.equal(escaped.count(), 1);
+    assert.equal(escaped.exists(), true);
+    assert.equal(rows.where({ state: "ready" }).count(), 0);
+  });
+  assert.throws(() => escaped.count(), /no longer active/);
+  assert.throws(() => escaped.exists(), /no longer active/);
+  assert.equal(rows.where({ state: "ready" }).count(), 1);
 });
