@@ -70,6 +70,19 @@ The `Query<T>` interface is exported for annotating reusable queries and `Range<
 - `query.count()` counts matches up to the limit without copying rows.
 - `query.exists()` stops at the first match. A zero limit returns `false`.
 
+### Keyset pagination
+
+`query.after(value, key)` continues an ordered query strictly after a saved sort value and record key. Use `undefined` for a missing sort field. Ascending and descending pages keep key-ascending ties. `where`, `range`, `limit`, `count` and `exists` compose with the cursor; another `orderBy` clears it.
+
+```js
+const query = orders.where({ status: "open" }).orderBy("amount", "asc").limit(2);
+const page = query.exec();
+const last = page.at(-1);
+const next = last ? query.after(last.amount, last.id).exec() : [];
+```
+
+On unchanged data, paging returns each match once in query order. The cursor row can be changed or deleted; the saved boundary remains fixed. Each page reads current data, not a snapshot: changes crossing the boundary can cause skips or repeats. Ordered ranges on the sort field seek through the index; other shapes filter and sort without an offset.
+
 ## Subscriptions (`query.subscribe`)
 
 `query.subscribe(listener, onError?)` returns an idempotent unsubscribe function:

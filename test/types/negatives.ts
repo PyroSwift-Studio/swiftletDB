@@ -242,3 +242,22 @@ const stopCommits: () => void = db.onCommit((event) => {
   void inserted;
 });
 void stopCommits;
+
+const paged: Query<Order> = orders
+  .where({ status: "open" })
+  .orderBy("amount", "asc")
+  .after(10, "a")
+  .limit(5);
+void paged;
+orders.where({}).orderBy("amount", "asc").after(null, 1);
+orders.where({}).orderBy("amount", "asc").after(true, "a");
+orders.where({}).orderBy("amount", "asc").after(undefined, 1);
+
+// @ts-expect-error cursor value must be a scalar
+orders.where({}).orderBy("amount", "asc").after({ amount: 1 }, "a");
+
+// @ts-expect-error cursor key must be a string or number
+orders.where({}).orderBy("amount", "asc").after(1, { id: 1 });
+
+// @ts-expect-error the cursor needs both a value and a key
+orders.where({}).orderBy("amount", "asc").after(1);

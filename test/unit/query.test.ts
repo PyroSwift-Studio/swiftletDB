@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createDb, type Key, type Query, type Scalar } from "../../src/index.js";
 import { QueryImpl } from "../../src/query.js";
-import { RangeIndex, type RangeIndexAccess } from "../../src/range-index.js";
+import { RangeIndex, resetRangeIndexStats, rangeIndexStats, setRangeIndexEnabled, type RangeIndexAccess } from "../../src/range-index.js";
 import { SubscriptionStore } from "../../src/subscription.js";
 
 type Row = { readonly id: Key; [field: string]: Scalar };
@@ -455,4 +455,359 @@ test("creates an incremental top-K plan without scanning rows again", () => {
   assert.equal(sourceCalls, 0);
   assert.equal(index.entryCount(rows), 2);
   unsubscribe();
+});
+
+function pageThrough(query: Query<Row>, size: number): Key[] {
+  const collected: Key[] = [];
+  let cursor: { readonly value: Scalar | undefined; readonly key: Key } | undefined;
+  for (;;) {
+    const paged = cursor === undefined
+      ? query.limit(size)
+      : query.limit(size).after(cursor.value, cursor.key);
+    const rows = paged.exec();
+    if (rows.length === 0) return collected;
+    for (const row of rows) collected.push(row.id);
+    const last = rows[rows.length - 1]!;
+    cursor = { value: last.value, key: last.id };
+    if (rows.length < size) return collected;
+  }
+}
+
+test("pages an ordered query exactly like one exec", () => {
+  const rows = newRows();
+  rows.insert({ id: "a", value: 2 });
+  rows.insert({ id: "b", value: 1 });
+  rows.insert({ id: "c", value: 2 });
+  rows.insert({ id: 1, value: 1 });
+  rows.insert({ id: 2, value: 3 });
+  rows.insert({ id: "d", value: 1 });
+
+  for (const direction of ["asc", "desc"] as const) {
+    const query = rows.where({}).orderBy("value", direction);
+    const expected = keys(query.exec());
+    for (const size of [1, 2, 4, 7]) {
+      const paged = pageThrough(query, size);
+      assert.deepEqual(paged, expected, `${direction} page size ${size}`);
+      assert.equal(new Set(paged).size, expected.length);
+    }
+  }
+});
+
+test("pages ties on the sort value by key ascending", () => {
+  const rows = newRows();
+  for (const id of [10, 2, "b", "a", "aa"] as Key[]) rows.insert({ id, value: 5 });
+
+  for (const direction of ["asc", "desc"] as const) {
+    const query = rows.where({}).orderBy("value", direction);
+    const expected: Key[] = [2, 10, "a", "aa", "b"];
+    assert.deepEqual(keys(query.exec()), expected);
+    for (const size of [1, 2, 3]) {
+      assert.deepEqual(pageThrough(query, size), expected, `${direction} size ${size}`);
+    }
+  }
+});
+
+test("cursor pages on an ordered range use the index", () => {
+  resetRangeIndexStats();
+  setRangeIndexEnabled(true);
+  try {
+    const rows = newRows();
+    rows.insert({ id: 1, value: 4 });
+    rows.insert({ id: 2, value: 1 });
+    rows.insert({ id: 3, value: 3 });
+    rows.insert({ id: 4, value: 3 });
+    rows.insert({ id: 5, value: 2 });
+    rows.insert({ id: 6, value: 9 });
+
+    for (const direction of ["asc", "desc"] as const) {
+      const query = rows.range("value", { gte: 2, lt: 9 }).orderBy("value", direction);
+      const expected = keys(query.exec());
+      assert.deepEqual(pageThrough(query, 2), expected);
+
+      const first = query.limit(2).exec();
+      const last = first[first.length - 1]!;
+      const indexedBefore = rangeIndexStats.indexedQueries;
+      const scansBefore = rangeIndexStats.fullScanQueries;
+      const next = query.after(last.value!, last.id).limit(2);
+      assert.deepEqual(keys(next.exec()), expected.slice(2, 4));
+      assert.equal(next.count(), expected.length - 2);
+      assert.ok(rangeIndexStats.indexedQueries > indexedBefore);
+      assert.equal(rangeIndexStats.fullScanQueries, scansBefore);
+    }
+
+    const words = newRows();
+    words.insert({ id: "m", value: "mango" });
+    words.insert({ id: "a", value: "apple" });
+    words.insert({ id: "k", value: "kiwi" });
+    words.insert({ id: "b", value: "banana" });
+    for (const direction of ["asc", "desc"] as const) {
+      const query = words.range("value", { gte: "b" }).orderBy("value", direction);
+      assert.deepEqual(pageThrough(query, 1), keys(query.exec()));
+    }
+  } finally {
+    setRangeIndexEnabled(true);
+  }
+});
+
+test("count and exists respect the cursor", () => {
+  const rows = newRows();
+  rows.insert({ id: "a", value: 2 });
+  rows.insert({ id: "b", value: 1 });
+  rows.insert({ id: "c", value: 2 });
+  rows.insert({ id: 1, value: 1 });
+
+  for (const direction of ["asc", "desc"] as const) {
+    const query = rows.where({}).orderBy("value", direction);
+    const all = query.exec();
+    for (let index = 0; index < all.length; index += 1) {
+      const at = all[index]!;
+      const paged = query.after(at.value!, at.id);
+      const rest = all.slice(index + 1);
+      assert.deepEqual(keys(paged.exec()), keys(rest));
+      assert.equal(paged.count(), rest.length);
+      assert.equal(paged.exists(), rest.length > 0);
+      assert.equal(paged.limit(1).count(), rest.length > 0 ? 1 : 0);
+    }
+  }
+});
+
+test("after requires orderBy and validates the cursor", () => {
+  const rows = newRows();
+  rows.insert({ id: "a", value: 1 });
+
+  assert.throws(() => rows.where({}).after(1, "a"), /orderBy/);
+  assert.throws(() => rows.where({}).limit(1).after(1, "a"), /orderBy/);
+
+  const ordered = rows.where({}).orderBy("value", "asc");
+  assert.throws(() => ordered.after({} as unknown as Scalar, "a"), /cursor value/);
+  assert.throws(() => ordered.after(Number.NaN, "a"), /cursor value/);
+  assert.throws(() => ordered.after(1, 1.5), /cursor key/);
+  assert.throws(() => ordered.after(1, ""), /cursor key/);
+});
+
+test("handles empty results and cursors past the end", () => {
+  const rows = newRows();
+  rows.insert({ id: "a", value: 1 });
+  rows.insert({ id: "b", value: 2 });
+
+  const empty = newRows();
+  assert.deepEqual(empty.where({}).orderBy("value", "asc").after(1, "a").exec(), []);
+  assert.deepEqual(empty.where({}).orderBy("value", "asc").after(1, "a").count(), 0);
+  assert.equal(empty.where({}).orderBy("value", "asc").after(1, "a").exists(), false);
+
+  const asc = rows.where({}).orderBy("value", "asc");
+  assert.deepEqual(keys(asc.after(2, "b").exec()), []);
+  assert.deepEqual(keys(asc.after(2, "a").exec()), ["b"]);
+  assert.deepEqual(keys(asc.after(1.5, "m").exec()), ["b"]);
+
+  const desc = rows.where({}).orderBy("value", "desc");
+  assert.deepEqual(keys(desc.after(1, "a").exec()), []);
+  assert.deepEqual(keys(desc.after(2, "b").exec()), ["a"]);
+  assert.deepEqual(keys(desc.limit(0).after(1, "a").exec()), []);
+});
+
+test("a cursor keeps paging after its row is deleted", () => {
+  const rows = newRows();
+  rows.insert({ id: "a", value: 1 });
+  rows.insert({ id: "b", value: 2 });
+  rows.insert({ id: "c", value: 3 });
+  const query = rows.where({}).orderBy("value", "asc");
+
+  const first = query.limit(1).exec();
+  const cursor = first[0]!;
+  rows.delete("a");
+  assert.deepEqual(keys(query.after(cursor.value!, cursor.id).limit(1).exec()), ["b"]);
+});
+
+test("pages across missing and mixed scalar values", () => {
+  const rows = newRows();
+  rows.insert({ id: 1 });
+  rows.insert({ id: "b" });
+  rows.insert({ id: 3 });
+  rows.insert({ id: "null", value: null });
+  rows.insert({ id: "false", value: false });
+  rows.insert({ id: "true", value: true });
+  rows.insert({ id: "one", value: 1 });
+  rows.insert({ id: "two", value: 2 });
+  rows.insert({ id: "apple", value: "apple" });
+  rows.insert({ id: "banana", value: "banana" });
+
+  const asc = rows.where({}).orderBy("value", "asc");
+  assert.deepEqual(keys(asc.exec()), [
+    1, 3, "b", "null", "false", "true", "one", "two", "apple", "banana",
+  ]);
+  assert.deepEqual(
+    keys(asc.after(undefined, 1).exec()),
+    [3, "b", "null", "false", "true", "one", "two", "apple", "banana"],
+  );
+  assert.deepEqual(keys(asc.after(undefined, "b").exec()), [
+    "null", "false", "true", "one", "two", "apple", "banana",
+  ]);
+
+  const desc = rows.where({}).orderBy("value", "desc");
+  assert.deepEqual(keys(desc.exec()), [
+    "banana", "apple", "two", "one", "true", "false", "null", 1, 3, "b",
+  ]);
+  assert.deepEqual(keys(desc.after(undefined, 1).exec()), [3, "b"]);
+  assert.deepEqual(keys(desc.after(undefined, "b").exec()), []);
+  assert.deepEqual(keys(desc.after(null, "null").exec()), [1, 3, "b"]);
+
+  for (const direction of ["asc", "desc"] as const) {
+    const query = rows.where({}).orderBy("value", direction);
+    const all = query.exec();
+    const expected = keys(all);
+    for (const size of [1, 2, 3, 4, 20]) {
+      assert.deepEqual(pageThrough(query, size), expected, `${direction} page size ${size}`);
+    }
+    for (let index = 0; index < all.length; index += 1) {
+      const row = all[index]!;
+      const paged = query.after(row.value, row.id);
+      assert.deepEqual(keys(paged.exec()), expected.slice(index + 1));
+      assert.equal(paged.count(), expected.length - index - 1);
+      assert.equal(paged.exists(), index < expected.length - 1);
+    }
+  }
+});
+
+test("a missing-field cursor with a range uses the index", () => {
+  resetRangeIndexStats();
+  setRangeIndexEnabled(true);
+  try {
+    const rows = newRows();
+    rows.insert({ id: 1 });
+    rows.insert({ id: "a", value: 1 });
+    rows.insert({ id: "b", value: 2 });
+    const query = rows.range("value", { gte: 0 }).orderBy("value", "asc");
+    const expected = keys(query.exec());
+
+    const scansBefore = rangeIndexStats.fullScanQueries;
+    const paged = query.after(undefined, 1);
+    assert.deepEqual(keys(paged.exec()), expected);
+    assert.equal(paged.count(), expected.length);
+    assert.equal(rangeIndexStats.fullScanQueries, scansBefore);
+  } finally {
+    setRangeIndexEnabled(true);
+  }
+});
+
+test("subscriptions on a cursor query deliver the paged rows", () => {
+  const rows = newRows();
+  rows.insert({ id: "a", value: 1 });
+  rows.insert({ id: "b", value: 2 });
+  rows.insert({ id: "c", value: 3 });
+  const seen: Key[][] = [];
+  const query = rows.where({}).orderBy("value", "asc").limit(2).after(1, "a");
+  const unsubscribe = query.subscribe((batch) => {
+    seen.push(keys(batch));
+  });
+
+  assert.deepEqual(seen[0], ["b", "c"]);
+  rows.insert({ id: "d", value: 4 });
+  assert.deepEqual(seen.at(-1), ["b", "c"]);
+  rows.delete("b");
+  assert.deepEqual(seen.at(-1), ["c", "d"]);
+  unsubscribe();
+});
+
+test("orderBy clears a prior after cursor", () => {
+  const rows = newRows();
+  rows.insert({ id: "a", value: 1 });
+  rows.insert({ id: "b", value: 2 });
+  rows.insert({ id: "c", value: 3 });
+
+  const paged = rows.where({}).orderBy("value", "asc").after(2, "b");
+  assert.deepEqual(keys(paged.exec()), ["c"]);
+  assert.deepEqual(keys(paged.orderBy("value", "desc").exec()), ["c", "b", "a"]);
+});
+
+test("deep indexed pages seek directly to the cursor, including tied values and equality filters", () => {
+  const db = createDb();
+  const rows = db.createCollection<Row>("rows");
+  db.batch(tx => {
+    const target = tx.collection<Row>("rows");
+    for (let id = 0; id < 2000; ++id) target.insert({ id, value: id < 1000 ? 1 : 2, status: "open" });
+  });
+  rows.createIndex(["status"]);
+  for (const direction of ["asc", "desc"] as const) {
+    const query = rows.where({ status: "open" }).range("value", { gte: 1, lte: 2 }).orderBy("value", direction);
+    const all = query.exec();
+    const cursor = all[1899]!;
+    const originalKeyAt = RangeIndex.prototype.keyAt;
+    let reads = 0;
+    RangeIndex.prototype.keyAt = function (position) {
+      reads++;
+      return originalKeyAt.call(this, position);
+    };
+    try {
+      assert.deepEqual(query.after(cursor.value, cursor.id).limit(5).exec(), all.slice(1900, 1905));
+      assert.equal(reads, 5);
+      assert.equal(query.after(cursor.value, cursor.id).limit(1).count(), 1);
+      assert.equal(reads, 6);
+      assert.equal(query.after(cursor.value, cursor.id).exists(), true);
+      assert.equal(reads, 7);
+    } finally {
+      RangeIndex.prototype.keyAt = originalKeyAt;
+    }
+  }
+});
+
+test("cursor is a saved value/key boundary, not a lookup of a mutated row", () => {
+  const rows = newRows();
+  for (const id of [1, 2, 3, 4]) rows.insert({ id, value: id });
+  const page = rows.range("value", { gte: 0 }).orderBy("value", "asc").limit(2);
+  const cursor = page.exec().at(-1)!;
+  rows.update(2, { value: 10 });
+  rows.insert({ id: 0, value: 0 });
+  rows.insert({ id: 5, value: 3 });
+  assert.deepEqual(keys(page.after(cursor.value, cursor.id).exec()), [3, 5]);
+  assert.deepEqual(keys(page.after(4, 4).exec()), [2]);
+});
+
+test("transaction cursor queries include staged changes and reject expired transaction handles", () => {
+  const db = createDb();
+  const rows = db.createCollection<Row>("rows");
+  rows.insert({ id: 1, value: 1 });
+  let query = rows.where({}).orderBy("value", "asc");
+  db.batch(tx => {
+    const target = tx.collection<Row>("rows");
+    target.insert({ id: 2, value: 2 });
+    query = target.where({}).orderBy("value", "asc").after(1, 1);
+    assert.deepEqual(keys(query.exec()), [2]);
+  });
+  assert.throws(() => query.exec(), /no longer active/);
+});
+
+test("seeded indexed cursors agree with scan across mixed values and exclusive bounds", () => {
+  const rows = newRows();
+  const values = [null, false, true, -1, 0, 1, 2, "a", "b"] as const;
+  let seed = 0x12345678;
+  for (let i = 0; i < 80; ++i) {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+    const value = values[seed % values.length]!;
+    const id = i % 2 === 0 ? i : String(i);
+    rows.insert({ id, value, status: i % 3 ? "open" : "paid" });
+  }
+  rows.createIndex(["status"]);
+  for (const direction of ["asc", "desc"] as const) {
+    for (const bounds of [{ gte: null }, { gt: false, lt: "b" }, { gte: 0, lte: 2 }] as const) {
+      const base = rows.where({ status: "open" }).range("value", bounds).orderBy("value", direction);
+      setRangeIndexEnabled(false);
+      const expected = base.exec();
+      setRangeIndexEnabled(true);
+      try {
+        assert.deepEqual(pageThrough(base, 3), keys(expected));
+        for (const value of [undefined, ...values]) {
+          const page = base.after(value, "25").limit(4);
+          setRangeIndexEnabled(false);
+          const scanned = page.exec();
+          setRangeIndexEnabled(true);
+          assert.deepEqual(page.exec(), scanned);
+          assert.equal(page.count(), scanned.length);
+          assert.equal(page.exists(), scanned.length > 0);
+        }
+      } finally {
+        setRangeIndexEnabled(true);
+      }
+    }
+  }
 });
