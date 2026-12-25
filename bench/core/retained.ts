@@ -2,7 +2,7 @@ import { KoiStore } from "./implementations.js";
 import { makeRows } from "./dataset.js";
 import type { BenchRecord } from "./types.js";
 
-// Retained memory of a fully loaded bananaDB store, measured as the change in live heap
+// Retained memory of a fully loaded swiftletDB store, measured as the change in live heap
 // after forced GC. Node: heapUsed after global.gc(). Browser: CDP HeapProfiler.collectGarbage
 // + Runtime.getHeapUsage (usedSize), supplied by the browser driver via `measure`.
 export interface RetainedScale {
@@ -14,7 +14,7 @@ export interface RetainedScale {
 }
 
 const retainedGlobal = globalThis as typeof globalThis & {
-  __bananadbRetainedStore?: KoiStore;
+  __swiftletdbRetainedStore?: KoiStore;
 };
 
 export function retainedNodeScale(rows: number): RetainedScale {
@@ -31,12 +31,12 @@ export function retainedNodeScale(rows: number): RetainedScale {
   // reference followed by `void store` is not enough, because V8 may collect the store
   // before the forced GC if it sees no later use. makeRows returns an array, so that
   // temporary dataset is explicitly released before the loaded measurement.
-  retainedGlobal.__bananadbRetainedStore = store;
+  retainedGlobal.__swiftletdbRetainedStore = store;
   let records: BenchRecord[] | undefined = makeRows(rows);
   for (const row of records) store.insert(row);
   records = undefined;
   const loadedBytes = used();
-  delete retainedGlobal.__bananadbRetainedStore;
+  delete retainedGlobal.__swiftletdbRetainedStore;
   const retainedBytes = loadedBytes - baselineBytes;
   return { scale: rows, baselineBytes, loadedBytes, retainedBytes, method: "node-heapUsed-forced-gc" };
 }

@@ -17,9 +17,9 @@ import type { SizeInfo } from "./core/types.js";
 const root = fileURLToPath(new URL("..", import.meta.url));
 const scratch = join(root, "bench/.tmp-top50");
 const outDirectory = join(root, "bench/results");
-const roundsRequested = Number(process.env.BANANADB_TOP50_ROUNDS ?? "5");
+const roundsRequested = Number(process.env.SWIFTLETDB_TOP50_ROUNDS ?? "5");
 if (!Number.isInteger(roundsRequested) || roundsRequested < 1) {
-  throw new Error("BANANADB_TOP50_ROUNDS must be a positive integer");
+  throw new Error("SWIFTLETDB_TOP50_ROUNDS must be a positive integer");
 }
 
 interface LoopResult {
@@ -195,7 +195,7 @@ const rounds: RoundReport[] = [];
 try {
   for (let round = 1; round <= roundsRequested; round += 1) {
     const file = join(scratch, `round-${round}.json`);
-    const env: NodeJS.ProcessEnv = { ...process.env, BANANADB_TOP50_OUT: file, BANANADB_TOP50_ENTRY: packedEntry };
+    const env: NodeJS.ProcessEnv = { ...process.env, SWIFTLETDB_TOP50_OUT: file, SWIFTLETDB_TOP50_ENTRY: packedEntry };
     env.NODE_OPTIONS = `${env.NODE_OPTIONS ?? ""} --expose-gc`.trim();
     await run("npx", ["tsx", "bench/top50-round.ts", String(round)], env);
     rounds.push(JSON.parse(await readFile(file, "utf8")) as RoundReport);
@@ -291,7 +291,7 @@ const retainedDeltaMedian =
 
 const sizes = await measureSizes();
 const core = sizes.find((entry) => entry.implementation === "koi");
-if (core === undefined) throw new Error("core bananadb size missing");
+if (core === undefined) throw new Error("core swiftletdb size missing");
 const optional = sizes.filter((entry) => entry.implementation !== "koi");
 const coreBudgetBytes = 10_240;
 const gateTargetMs = 16;
@@ -393,7 +393,7 @@ const markdown: string[] = [
   "- The full re-execution comparison uses the same process after unsubscribing the incremental subscription and disabling the range index; it shares the already-maintained index write cost and runs 300 timed updates after 50 warmups.",
   "- The multiple-subscriber comparison uses five independent subscriptions on the same query; latency ends at the last subscriber callback. Match-rate scenarios use 25%, 50%, and 75% boolean match fields.",
   "- The random-target arbitrary-amount trace updates a random row to a random 0–999 amount. Latency covers `orders.update()` including the synchronous commit, index splice, and any notification. It is write-cost evidence for middle/head splices, not a second ordered top-K comparison.",
-  "- Unordered early-stop is a hand-rolled insertion-order model scan that stops after 50 matching rows. It is a model reference, not a library path; bananadb delivers only ordered results.",
+  "- Unordered early-stop is a hand-rolled insertion-order model scan that stops after 50 matching rows. It is a model reference, not a library path; swiftletdb delivers only ordered results.",
   "",
   "## Spec gate: 100k rows, one subscriber",
   "",

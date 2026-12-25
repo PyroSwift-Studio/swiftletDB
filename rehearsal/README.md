@@ -1,9 +1,8 @@
 # Offline application rehearsal
 
-This directory holds a small, real application used for the bananaDB 1.0
-release rehearsal. It is not a demo that reads `src/` directly: the driver packs
+This directory holds a small, real application used for the inherited 1.0 release rehearsal. It is not a demo that reads `src/` directly: the driver packs
 the package with `npm pack`, installs the tarball into a clean consumer, and
-bundles `app.js` against the installed `@ee-/bananadb/offline` entry. If the published
+bundles `app.js` against the installed `swiftletdb/offline` entry. If the packed
 entry fails to load, the rehearsal fails.
 
 This is project-built engineering evidence. It is not a third-party

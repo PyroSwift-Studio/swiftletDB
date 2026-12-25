@@ -1,6 +1,6 @@
 # React integration
 
-A live query can feed a React component through `useSyncExternalStore`. The example uses the existing `@ee-/bananadb` import path.
+A live query can feed a React component through `useSyncExternalStore`. The example uses the `swiftletdb` import path.
 
 ```ts
 // Define once (or memoize) so the subscription stays stable across renders
@@ -16,7 +16,7 @@ The hook is a thin `useSyncExternalStore` wrapper over `query.exec()` and `query
 
 ```ts
 import { useMemo, useSyncExternalStore } from "react";
-import type { Query } from "@ee-/bananadb";
+import type { Query } from "swiftletdb";
 
 function useLiveQuery<T>(query: Query<T>): T[] {
   const store = useMemo(() => {

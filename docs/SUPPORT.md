@@ -2,15 +2,15 @@
 
 ## Release owner
 
-The inherited bananaDB release owner is [@ee-](https://github.com/ee-).
-swiftletDB retains the upstream package name for compatibility; it does not have
-a separate npm release. The evidence below describes the inherited release and
+The source fork is maintained by [PyroSwift Studio](https://github.com/PyroSwift-Studio).
+The `swiftletdb` package is available as a local tarball; it has no separate npm
+release. The evidence below describes the inherited release and
 its tested matrix. See [`SECURITY.md`](../SECURITY.md) for private reporting.
 
 ## Support matrix
 
 swiftletDB has two modes. The in-memory core is synchronous and dependency-free.
-The optional `@ee-/bananadb/offline` entry is a durable single-writer browser database
+The optional `swiftletdb/offline` entry is a durable single-writer browser database
 and is supported only in the environments below.
 
 | Surface | Status | Tested environment | Evidence |

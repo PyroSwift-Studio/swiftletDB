@@ -107,7 +107,7 @@ function expectObject(value: unknown, label: string): Record<string, unknown> {
 
 async function main(): Promise<void> {
   const options = parseOptions(process.argv.slice(2));
-  const workspace = await mkdtemp(join(tmpdir(), "bananadb-release-verify-"));
+  const workspace = await mkdtemp(join(tmpdir(), "swiftletdb-release-verify-"));
   const checks: Check[] = [];
   const sizes: SizeFact[] = [];
   let packageFact: PackageFact | null = null;
@@ -134,7 +134,7 @@ async function main(): Promise<void> {
     await writeFile(
       join(consumer, "package.json"),
       JSON.stringify(
-        { name: "bananadb-release-consumer", private: true, version: "0.0.0", type: "module" },
+        { name: "swiftletdb-release-consumer", private: true, version: "0.0.0", type: "module" },
         null,
         2,
       ),
@@ -205,14 +205,14 @@ async function main(): Promise<void> {
     });
     if (!installedOk) throw new Error("tarball installation failed");
 
-    const installed = join(consumer, "node_modules/@ee-/bananadb");
+    const installed = join(consumer, "node_modules/swiftletdb");
     const manifest = JSON.parse(await readFile(join(installed, "package.json"), "utf8")) as Record<
       string,
       unknown
     >;
 
     await check("identity-and-license", async () => {
-      assert.equal(manifest.name, "@ee-/bananadb");
+      assert.equal(manifest.name, "swiftletdb");
       assert.equal(manifest.version, packageFact!.version);
       assert.equal(manifest.license, "MIT");
       assert.equal(manifest.type, "module");
@@ -221,7 +221,7 @@ async function main(): Promise<void> {
       if (!license.includes("Permission is hereby granted")) {
         throw new Error("LICENSE is missing the MIT grant");
       }
-      return `@ee-/bananadb@${String(manifest.version)} MIT license present`;
+      return `swiftletdb@${String(manifest.version)} MIT license present`;
     });
 
     await check("zero-runtime-dependencies", async () => {
@@ -264,7 +264,7 @@ async function main(): Promise<void> {
         const text = await readFile(join(installed, path), "utf8");
         if (text.length === 0) throw new Error(`${path} is empty`);
       }
-      return "core and @ee-/bananadb/offline expose runtime and declarations";
+      return "core and swiftletdb/offline expose runtime and declarations";
     });
 
     await check("dist-isolation", async () => {
@@ -304,13 +304,13 @@ async function main(): Promise<void> {
     await writeFile(
       join(consumer, "consumer.mjs"),
       `import assert from "node:assert/strict";
-import { createDb } from "@ee-/bananadb";
+import { createDb } from "swiftletdb";
 import {
   OfflineCapabilityError,
   createOfflineDb,
   probeOfflineSupport,
   restoreBackup,
-} from "@ee-/bananadb/offline";
+} from "swiftletdb/offline";
 
 const db = createDb();
 const orders = db.createCollection("orders");
@@ -366,7 +366,7 @@ console.log("release-node-consumer: ok");
       if (!output.includes("release-node-consumer: ok")) {
         throw new Error(`unexpected Node consumer output: ${output}`);
       }
-      return "Node ESM imported @ee-/bananadb and @ee-/bananadb/offline from the tarball";
+      return "Node ESM imported swiftletdb and swiftletdb/offline from the tarball";
     });
 
     await writeFile(
@@ -377,12 +377,12 @@ console.log("release-node-consumer: ok");
   type Key,
   type Query,
   type Range,
-} from "@ee-/bananadb";
+} from "swiftletdb";
 import {
   restoreBackup,
   type OfflineBackup,
   type OfflineDatabase,
-} from "@ee-/bananadb/offline";
+} from "swiftletdb/offline";
 
 interface Order {
   readonly id: string;
@@ -456,8 +456,8 @@ void restore;
 
     await writeFile(
       join(consumer, "browser-consumer.mjs"),
-      `import { createDb } from "@ee-/bananadb";
-import { probeOfflineSupport, restoreBackup } from "@ee-/bananadb/offline";
+      `import { createDb } from "swiftletdb";
+import { probeOfflineSupport, restoreBackup } from "swiftletdb/offline";
 
 const db = createDb();
 const orders = db.createCollection("orders");
@@ -478,7 +478,7 @@ const support = await probeOfflineSupport();
 for (const field of ["indexedDB", "locks", "persistApi", "strictDurability"]) {
   if (typeof support[field] !== "boolean") throw new Error("malformed support flag " + field);
 }
-window.__bananadbConsumer = {
+window.__swiftletdbConsumer = {
   ok: true,
   checks: 5,
   indexedDB: support.indexedDB,
@@ -491,7 +491,7 @@ window.__bananadbConsumer = {
     await check("browser-consumer", async () => {
       const value = await runBrowserBundle({
         entryPoint: join(consumer, "browser-consumer.mjs"),
-        resultKey: "__bananadbConsumer",
+        resultKey: "__swiftletdbConsumer",
         label: "Release browser consumer",
         validate(result) {
           if (!isRecord(result) || result.ok !== true || result.checks !== 5) {
@@ -507,7 +507,7 @@ window.__bananadbConsumer = {
       const size = await bundleSize(join(installed, "dist/index.js"));
       const within = size.gzipBytes <= CORE_BUDGET_BYTES;
       sizes.push({
-        entry: "@ee-/bananadb",
+        entry: "swiftletdb",
         minifiedBytes: size.minifiedBytes,
         gzipBytes: size.gzipBytes,
         budgetBytes: CORE_BUDGET_BYTES,
@@ -524,7 +524,7 @@ window.__bananadbConsumer = {
     await check("optional-size", async () => {
       const size = await bundleSize(join(installed, "dist/offline/index.js"));
       sizes.push({
-        entry: "@ee-/bananadb/offline",
+        entry: "swiftletdb/offline",
         minifiedBytes: size.minifiedBytes,
         gzipBytes: size.gzipBytes,
         budgetBytes: null,

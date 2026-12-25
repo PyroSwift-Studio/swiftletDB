@@ -40,7 +40,7 @@ npx tsx --test test/unit/batch-differential.test.ts
 npx tsx --test test/unit/subscription-differential.test.ts
 ```
 
-- Set `BANANADB_REQUIRE_CHROME=1` (or run `npm run test:chrome:required`) when release evidence must fail instead of skipping when Chrome Stable is absent.
+- Set `SWIFTLETDB_REQUIRE_CHROME=1` (or run `npm run test:chrome:required`) when release evidence must fail instead of skipping when Chrome Stable is absent.
 - `npm pack` runs `prepack` and rebuilds `dist/` first.
 
 ## Fault injection replay
@@ -72,9 +72,9 @@ Each run replaces `test-results/offline/fault-traces/` and writes a `manifest.js
 Replay one seed or a comma-separated list by seed number or id:
 
 ```sh
-BANANADB_FAULT_SEED=1304 npx tsx scripts/browser/offline.ts --fault-only
-BANANADB_FAULT_SEED=kill-after-notify-before-resolve npm run test:fault
-BANANADB_FAULT_SEED=all npm run test:fault
+SWIFTLETDB_FAULT_SEED=1304 npx tsx scripts/browser/offline.ts --fault-only
+SWIFTLETDB_FAULT_SEED=kill-after-notify-before-resolve npm run test:fault
+SWIFTLETDB_FAULT_SEED=all npm run test:fault
 ```
 
 The same seeds run inside `npm run test:offline`, `npm run test:chrome:required`, and the packed-tarball offline suite. `npm run test:upgrade` replays v1 fixture migration, backup restore, recovery failures, and v1-client downgrade refusal.
@@ -88,11 +88,11 @@ The same seeds run inside `npm run test:offline`, `npm run test:chrome:required`
 - **Subscription seeds (`11`, `20261204`)**: 160 steps across two collections and four watched queries, comparing every delivered snapshot to full re-execution and the array model.
 - **Backfill scenario**: loads 120 pending orders and checks the top 50 through updates, deletes, and reinserts.
 
-`npm run test:unit` runs all seeds in Node, and `npm run test:browser` replays the same scenarios in Chromium. `npm run test:seeds` runs the differential seeds plus the backfill scenario in Node. Set `BANANADB_SEEDS=1,2,3` to override the three default query seeds in both Node and the browser bundle.
+`npm run test:unit` runs all seeds in Node, and `npm run test:browser` replays the same scenarios in Chromium. `npm run test:seeds` runs the differential seeds plus the backfill scenario in Node. Set `SWIFTLETDB_SEEDS=1,2,3` to override the three default query seeds in both Node and the browser bundle.
 
 ## Benchmarks
 
-`bench/` holds the Node and Chromium comparison suite. `npm run bench:release` runs five independent rounds per runtime and writes `bench/results/release/` plus the summary; `BANANADB_RELEASE_SMOKE=1` runs a one-round smoke instead. See [bench/README.md](bench/README.md), [bench/REFERENCE.md](bench/REFERENCE.md), and [bench/TOP50.md](bench/TOP50.md).
+`bench/` holds the Node and Chromium comparison suite. `npm run bench:release` runs five independent rounds per runtime and writes `bench/results/release/` plus the summary; `SWIFTLETDB_RELEASE_SMOKE=1` runs a one-round smoke instead. See [bench/README.md](bench/README.md), [bench/REFERENCE.md](bench/REFERENCE.md), and [bench/TOP50.md](bench/TOP50.md).
 
 ## Release documentation
 
@@ -103,8 +103,8 @@ The same seeds run inside `npm run test:offline`, `npm run test:chrome:required`
 
 ## Release boundary
 
-swiftletDB retains the inherited `@ee-/bananadb` package name and version for compatibility. Do not publish this fork under that name or create an independent npm release until a package migration is explicitly approved.
+The local package is `swiftletdb`; no new registry release exists yet. Do not publish the fork or change registry ownership without a separate release decision.
 
 Run `npm run release:check` locally to validate the candidate. If `src/offline/` changed, also run `npm run test:chrome:required`. `npm pack` creates a local consumer tarball; it does not publish anything.
 
-The inherited [release workflow](.github/workflows/release.yml) accepts version tags only in the original `ee-/bananaDB` repository. Ordinary swiftletDB branches and tags cannot publish the upstream package through that workflow.
+The [release workflow](.github/workflows/release.yml) is explicitly disabled at the job level until the new package ownership and release plan are approved. Neither a branch nor a tag can publish this package automatically.

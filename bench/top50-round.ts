@@ -31,11 +31,11 @@ const VALIDATE_EVERY = 10;
 const MODEL_EVERY = 50;
 
 const round = Number(process.argv[2] ?? "1");
-const out = process.env.BANANADB_TOP50_OUT;
-if (out === undefined) throw new Error("BANANADB_TOP50_OUT is required");
+const out = process.env.SWIFTLETDB_TOP50_OUT;
+if (out === undefined) throw new Error("SWIFTLETDB_TOP50_OUT is required");
 
-const entryPath = process.env.BANANADB_TOP50_ENTRY;
-if (entryPath === undefined) throw new Error("BANANADB_TOP50_ENTRY is required");
+const entryPath = process.env.SWIFTLETDB_TOP50_ENTRY;
+if (entryPath === undefined) throw new Error("SWIFTLETDB_TOP50_ENTRY is required");
 const entry = pathToFileURL(entryPath);
 const { createDb }: typeof import("../src/index.js") = await import(entry.href);
 const { setRangeIndexEnabled }: typeof import("../src/range-index.js") =

@@ -1,5 +1,5 @@
 {
-  "name": "bananadb-bench-compare",
+  "name": "swiftletdb-bench-compare",
   "private": true,
   "type": "module",
   "dependencies": {

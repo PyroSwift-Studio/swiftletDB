@@ -25,7 +25,7 @@ export async function runBrowserRound(
 scales: ScaleConfig[] | undefined,
 options: { channel?: string; retainedRows?: number[]; environment?: Record<string, string> } = {},
 ): Promise<BrowserRoundResult> {
-  const temporary = await mkdtemp(join(tmpdir(), "bananadb-bench-round-"));
+  const temporary = await mkdtemp(join(tmpdir(), "swiftletdb-bench-round-"));
   let server: Awaited<ReturnType<typeof startStaticServer>> | undefined;
   let browser: Awaited<ReturnType<typeof chromium.launch>> | undefined;
   try {
@@ -44,7 +44,7 @@ options: { channel?: string; retainedRows?: number[]; environment?: Record<strin
     );
     server = await startStaticServer(temporary);
     if (options.channel === "chrome" && !existsSync(CHROME_STABLE_APP)) {
-      throw new Error(`Google Chrome Stable not found at ${CHROME_STABLE_APP}; set BANANADB_RELEASE_BROWSER_CHANNEL to use another channel`);
+      throw new Error(`Google Chrome Stable not found at ${CHROME_STABLE_APP}; set SWIFTLETDB_RELEASE_BROWSER_CHANNEL to use another channel`);
     }
     browser = await chromium.launch({
       headless: true,
@@ -88,7 +88,7 @@ options: { channel?: string; retainedRows?: number[]; environment?: Record<strin
   }
 }
 
-// Retained bananaDB heap in the page: forced GC via CDP before and while the loaded store is
+// Retained swiftletDB heap in the page: forced GC via CDP before and while the loaded store is
 // still referenced by the page. Runtime.getHeapUsage.usedSize is the live JS heap.
 async function measureBrowserRetained(page: Page, rows: number): Promise<RetainedScale> {
 const cdp = await page.context().newCDPSession(page);

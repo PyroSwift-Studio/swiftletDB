@@ -36,10 +36,10 @@ async function bundleEntry(contents: string, resolveDir: string, sourcefile: str
 }
 
 export async function measureCompareSizes(): Promise<Record<string, CompareSize>> {
-  const banana = await bundleEntry(
+  const swiftlet = await bundleEntry(
     'import { createDb } from "./src/index.ts"; export { createDb };',
     root,
-    "bananadb.ts",
+    "swiftletdb.ts",
   );
   const tinybase = await bundleEntry(
     'import { createStore, createQueries } from "tinybase"; export { createStore, createQueries };',
@@ -58,7 +58,7 @@ export async function measureCompareSizes(): Promise<Record<string, CompareSize>
   );
 
   return {
-    bananadb: { adapter: "bananadb", minifiedBytes: banana.minifiedBytes, gzipBytes: banana.gzipBytes },
+    swiftletdb: { adapter: "swiftletdb", minifiedBytes: swiftlet.minifiedBytes, gzipBytes: swiftlet.gzipBytes },
     "native-map": { adapter: "native-map", minifiedBytes: 0, gzipBytes: 0 },
     tinybase: { adapter: "tinybase", minifiedBytes: tinybase.minifiedBytes, gzipBytes: tinybase.gzipBytes },
     lokijs: { adapter: "lokijs", minifiedBytes: lokijs.minifiedBytes, gzipBytes: lokijs.gzipBytes },

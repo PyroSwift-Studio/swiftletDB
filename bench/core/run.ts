@@ -691,7 +691,7 @@ export function runBenchSuite(options: BenchSuiteOptions): BenchSuiteResult {
     },
     caveats: [
       "Native baseline is a raw Map/array: no validation, reads return stored references, and updates replace records; it is not API-equivalent.",
-      "bananaDB uses the public API, including insert/update validation and boundary copies.",
+      "swiftletDB uses the public API, including insert/update validation and boundary copies.",
       `LokiJS ${LOKIJS_VERSION} uses in-memory collections with indices [\"id\"], clone:true, and disableMeta:true; reads and top-50 queries clone documents and projected fields exclude $loki.`,
       "Point workloads exclude dataset construction; point, bulk-load, and serial-insert repetitions use separate fresh stores for the throughput and latency passes, both starting from the same initial dataset and replaying the same operations. Every timed repetition discards one warmup run; cold-start samples are fresh by design and have no warmup.",
       "The serial-insert workload inserts 50 records per batch and repeats that batch 50 times per timed run to exceed browser timer resolution; throughput is per insert.",

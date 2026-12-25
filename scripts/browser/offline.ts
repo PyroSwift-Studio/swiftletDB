@@ -111,7 +111,7 @@ function parseOptions(args: readonly string[]): RunnerOptions {
   let channel: Channel = "chromium";
   let entry: string | undefined;
   let label: string | undefined;
-  let requireChrome = process.env.BANANADB_REQUIRE_CHROME === "1";
+  let requireChrome = process.env.SWIFTLETDB_REQUIRE_CHROME === "1";
   let faultOnly = false;
   let upgradeOnly = false;
 
@@ -848,7 +848,7 @@ async function openPage(
   if (initScript !== undefined) await page.addInitScript({ content: initScript });
   await page.goto(url, { waitUntil: "load" });
   await page.waitForFunction(
-    () => window.__bananadbOffline !== undefined,
+    () => window.__swiftletdbOffline !== undefined,
     null,
     { timeout: 15_000 },
   );
@@ -858,7 +858,7 @@ async function openPage(
 async function call(page: Page, method: string, arg?: unknown): Promise<unknown> {
   return page.evaluate(
     ({ method: name, arg: argument }) => {
-      const api = window.__bananadbOffline;
+      const api = window.__swiftletdbOffline;
       if (api === undefined) throw new Error("Offline test API is not installed");
       const fn: unknown = Reflect.get(api, name);
       if (typeof fn !== "function") {
@@ -877,7 +877,7 @@ async function callArgs(
 ): Promise<unknown> {
   return page.evaluate(
     ({ method: name, args: parameters }) => {
-      const api = window.__bananadbOffline;
+      const api = window.__swiftletdbOffline;
       if (api === undefined) throw new Error("Offline test API is not installed");
       const fn: unknown = Reflect.get(api, name);
       if (typeof fn !== "function") {
@@ -908,17 +908,17 @@ async function check(name: string, run: () => Promise<void>): Promise<void> {
   if (faultOnly && !name.startsWith("[fault]")) return;
   if (upgradeOnly && !name.startsWith("upgrade:")) return;
   checks += 1;
-  if (process.env.BANANADB_DEBUG_OFFLINE === "1") {
+  if (process.env.SWIFTLETDB_DEBUG_OFFLINE === "1") {
     console.log(`offline-debug: start ${name}`);
   }
   try {
     await run();
-    if (process.env.BANANADB_DEBUG_OFFLINE === "1") {
+    if (process.env.SWIFTLETDB_DEBUG_OFFLINE === "1") {
       console.log(`offline-debug: pass ${name}`);
     }
   } catch (error) {
     failures.push(`${name}: ${error instanceof Error ? error.message : String(error)}`);
-    if (process.env.BANANADB_DEBUG_OFFLINE === "1") {
+    if (process.env.SWIFTLETDB_DEBUG_OFFLINE === "1") {
       console.log(`offline-debug: fail ${name}`);
     }
   }
@@ -1297,7 +1297,7 @@ function parseFaultSelection(raw: string | undefined): FaultSelection | null {
   const unknown = [...tokens].filter((token) => !known.has(token));
   if (unknown.length > 0) {
     throw new Error(
-      `Unknown BANANADB_FAULT_SEED value(s) ${unknown.join(", ")}; expected "all", a seed, or an id`,
+      `Unknown SWIFTLETDB_FAULT_SEED value(s) ${unknown.join(", ")}; expected "all", a seed, or an id`,
     );
   }
   return { all: false, tokens };
@@ -1704,7 +1704,7 @@ async function runFaultScenario(
       trace.add("injection-armed", { boundary: scenario.boundary });
       const signal = waitForConsole(
         page,
-        `__bananadb_fault_boundary__:${scenario.boundary}`,
+        `__swiftletdb_fault_boundary__:${scenario.boundary}`,
       );
       const started = expectStarted(
         await callArgs(page, "startBatch", [created.handle, FAULT_PROBE_OPS]),
@@ -1826,7 +1826,7 @@ async function runFaultScenario(
       trace.add("notification-block-armed", {});
       const signal = waitForConsoleText(
         page,
-        "__bananadb_fault_notified__:2:settled=",
+        "__swiftletdb_fault_notified__:2:settled=",
       );
       const started = expectStarted(
         await callArgs(page, "startBatch", [created.handle, FAULT_PROBE_OPS]),
@@ -1834,7 +1834,7 @@ async function runFaultScenario(
       const notification = await signal;
       assert.equal(
         notification,
-        "__bananadb_fault_notified__:2:settled=false",
+        "__swiftletdb_fault_notified__:2:settled=false",
         "caller promise had already settled when the commit notification fired",
       );
       trace.add("commit-notified-before-resolve", {
@@ -2223,7 +2223,7 @@ async function runFaultSuite(environment: {
     faultScenarioSelected(scenario, faultSelection),
   );
   if (selected.length === 0) {
-    throw new Error("BANANADB_FAULT_SEED selected no fault scenarios");
+    throw new Error("SWIFTLETDB_FAULT_SEED selected no fault scenarios");
   }
   await rm(FAULT_TRACE_DIRECTORY, { recursive: true, force: true });
   await mkdir(FAULT_TRACE_DIRECTORY, { recursive: true });
@@ -2380,7 +2380,7 @@ async function recoverFixtureAndCompare(page: Page, name: string): Promise<void>
 async function main(): Promise<void> {
   const options = parseOptions(process.argv.slice(2));
   upgradeOnly = options.upgradeOnly;
-  faultSelection = parseFaultSelection(process.env.BANANADB_FAULT_SEED);
+  faultSelection = parseFaultSelection(process.env.SWIFTLETDB_FAULT_SEED);
   faultOnly = options.faultOnly || faultSelection !== null;
   if (
     faultOnly &&
@@ -2388,10 +2388,10 @@ async function main(): Promise<void> {
       faultScenarioSelected(scenario, faultSelection),
     )
   ) {
-    throw new Error("BANANADB_FAULT_SEED selected no fault scenarios");
+    throw new Error("SWIFTLETDB_FAULT_SEED selected no fault scenarios");
   }
-  const output = await mkdtemp(join(tmpdir(), "bananadb-offline-"));
-  const profile = await mkdtemp(join(tmpdir(), "bananadb-profile-"));
+  const output = await mkdtemp(join(tmpdir(), "swiftletdb-offline-"));
+  const profile = await mkdtemp(join(tmpdir(), "swiftletdb-profile-"));
   let context: BrowserContext | undefined;
 
   try {
@@ -2409,7 +2409,7 @@ async function main(): Promise<void> {
             );
           }
           console.log(
-            "offline-chrome: Chrome Stable is not installed; skipped real Chrome evidence (Chromium suite only). Set BANANADB_REQUIRE_CHROME=1 to require Chrome.",
+            "offline-chrome: Chrome Stable is not installed; skipped real Chrome evidence (Chromium suite only). Set SWIFTLETDB_REQUIRE_CHROME=1 to require Chrome.",
           );
           return;
         }
@@ -5605,7 +5605,7 @@ async function main(): Promise<void> {
           let blocked = false;
           const blockedSignal = new Promise<void>((resolve) => {
             const listener = (message: ConsoleMessage): void => {
-              if (message.text() === "__bananadb_mid_transaction_blocked__") {
+              if (message.text() === "__swiftletdb_mid_transaction_blocked__") {
                 blocked = true;
                 restorePage?.off("console", listener);
                 resolve();
@@ -7299,7 +7299,7 @@ async function main(): Promise<void> {
           );
           const boundary = waitForConsole(
             migrationPage,
-            "__bananadb_fault_boundary__:before-meta-put",
+            "__swiftletdb_fault_boundary__:before-meta-put",
           );
           const pending = call(migrationPage, "open", { name });
           await Promise.race([
@@ -7331,7 +7331,7 @@ async function main(): Promise<void> {
           {
             name: "rc1-int-before-copy",
             expected: "v1",
-            signal: "__bananadb_recovery_block__:before-copy",
+            signal: "__swiftletdb_recovery_block__:before-copy",
             arm: async (target) => {
               await callArgs(target, "setRecoveryFailure", ["open-block"]);
             },
@@ -7339,7 +7339,7 @@ async function main(): Promise<void> {
           {
             name: "rc1-int-during-copy",
             expected: "v1",
-            signal: "__bananadb_recovery_block__:during-copy",
+            signal: "__swiftletdb_recovery_block__:during-copy",
             arm: async (target) => {
               await callArgs(target, "setRecoveryFailure", ["write-block"]);
             },
@@ -7347,7 +7347,7 @@ async function main(): Promise<void> {
           {
             name: "rc1-int-after-meta",
             expected: "v1",
-            signal: "__bananadb_fault_boundary__:after-meta-put",
+            signal: "__swiftletdb_fault_boundary__:after-meta-put",
             arm: async (target) => {
               await callArgs(target, "installFaultBoundary", [
                 "after-meta-put",
@@ -7358,7 +7358,7 @@ async function main(): Promise<void> {
           {
             name: "rc1-int-before-cleanup",
             expected: "v2",
-            signal: "__bananadb_recovery_block__:before-cleanup",
+            signal: "__swiftletdb_recovery_block__:before-cleanup",
             arm: async (target) => {
               await callArgs(target, "setRecoveryFailure", ["cleanup-block"]);
             },
@@ -7677,7 +7677,7 @@ async function main(): Promise<void> {
         let midBlocked = false;
         const midSignal = new Promise<void>((resolve) => {
           const listener = (message: ConsoleMessage): void => {
-            if (message.text() === "__bananadb_mid_transaction_blocked__") {
+            if (message.text() === "__swiftletdb_mid_transaction_blocked__") {
               midBlocked = true;
               finalPage.off("console", listener);
               resolve();

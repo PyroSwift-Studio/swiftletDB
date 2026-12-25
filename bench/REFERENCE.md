@@ -7,7 +7,7 @@ Pre-registered before any five-round baseline is measured.
 - Machine: Apple M5 Max, 18 physical / 18 logical cores, about 36 GiB RAM (38,654,705,664 bytes)
 - OS: macOS 26.5.2 (build 25F84), arm64
 - Node: v26.14.0, npm 10.9.8
-- Browser: release browser rounds default to **real Google Chrome Stable 158.0.8127.89** via Playwright `channel: "chrome"` (`/Applications/Google Chrome.app`). The recorded version is `meta.environment.browser` (`chrome 158.0.8127.89`). Override with `BANANADB_RELEASE_BROWSER_CHANNEL=chromium` to use the bundled Chromium for Playwright 1.65.2 (`chromium-1255`, Chrome for Testing 159.0.8154.6); CI uses that bundled path because it has no Chrome Stable.
+- Browser: release browser rounds default to **real Google Chrome Stable 158.0.8127.89** via Playwright `channel: "chrome"` (`/Applications/Google Chrome.app`). The recorded version is `meta.environment.browser` (`chrome 158.0.8127.89`). Override with `SWIFTLETDB_RELEASE_BROWSER_CHANNEL=chromium` to use the bundled Chromium for Playwright 1.65.2 (`chromium-1255`, Chrome for Testing 159.0.8154.6); CI uses that bundled path because it has no Chrome Stable.
 - Date pre-registered: 2026-12-03
 - Seed: 20261202 (`BENCH_SEED` in `bench/core/dataset.ts`)
 - Benchmarks run alone on the machine: no other builds, tests, or browsers during a round.
@@ -24,10 +24,10 @@ npm run bench:release
 Reduced smoke (one round, tiny scales; not a baseline, written to `bench/results/release/smoke.json`):
 
 ```sh
-BANANADB_RELEASE_SMOKE=1 npm run bench:release
+SWIFTLETDB_RELEASE_SMOKE=1 npm run bench:release
 ```
 
-Overrides: `BANANADB_RELEASE_ROUNDS=<n>` sets rounds per runtime. Output is `bench/results/release/baseline.json`.
+Overrides: `SWIFTLETDB_RELEASE_ROUNDS=<n>` sets rounds per runtime. Output is `bench/results/release/baseline.json`.
 
 Full-run duration: measured at 395 s (6 min 35 s) for five Node plus five browser rounds on 2026-12-02; see Status. The reduced smoke was about 37–40 s on this host.
 

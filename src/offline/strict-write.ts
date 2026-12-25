@@ -101,7 +101,7 @@ export function runStrictWrite(
           complete();
         } catch (error) {
           console.error(
-            "[bananadb] strict-write complete hook failed after commit",
+            "[swiftletdb] strict-write complete hook failed after commit",
             error,
           );
         }

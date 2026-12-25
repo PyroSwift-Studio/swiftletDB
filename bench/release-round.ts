@@ -7,10 +7,10 @@ import { assertRetainedScales, retainedNodeScale } from "./core/retained.js";
 
 // One round in one fresh process. Invoked by bench/release.ts.
 const runtime = process.argv[2];
-const out = process.env.BANANADB_RELEASE_OUT;
-if (out === undefined) throw new Error("BANANADB_RELEASE_OUT is required");
-const scales = process.env.BANANADB_RELEASE_SCALES
-  ? (JSON.parse(process.env.BANANADB_RELEASE_SCALES) as ScaleConfig[])
+const out = process.env.SWIFTLETDB_RELEASE_OUT;
+if (out === undefined) throw new Error("SWIFTLETDB_RELEASE_OUT is required");
+const scales = process.env.SWIFTLETDB_RELEASE_SCALES
+  ? (JSON.parse(process.env.SWIFTLETDB_RELEASE_SCALES) as ScaleConfig[])
   : undefined;
 const environment = {
   os: `${platform()} ${release()}`,
@@ -32,7 +32,7 @@ if (runtime === "node") {
 } else if (runtime === "browser") {
   // Browser rounds reuse the same static-server + Playwright launch as run-browser.ts.
   const { runBrowserRound } = await import("./run-browser-round.js");
-  const channel = process.env.BANANADB_RELEASE_BROWSER_CHANNEL ?? "chrome";
+  const channel = process.env.SWIFTLETDB_RELEASE_BROWSER_CHANNEL ?? "chrome";
   const retainedRows = (scales ?? SCALES).map((config) => config.rows);
   const result = await runBrowserRound(scales, { channel, retainedRows, environment });
   assertRetainedScales(result.retained);

@@ -1,10 +1,10 @@
 interface Window {
-  __bananadbBrowser?: {
+  __swiftletdbBrowser?: {
     ok: boolean;
     checks: number;
     failures: string[];
   };
-  __bananadbConsumer?: {
+  __swiftletdbConsumer?: {
     ok: boolean;
     stringKey?: string;
     numberKey?: string;

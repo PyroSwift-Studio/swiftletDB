@@ -19,10 +19,10 @@ export interface CompareAdapter {
   teardown?(): Promise<void> | void;
 }
 
-export const ROWS = Number(process.env.BANANADB_COMPARE_ROWS ?? "100000");
+export const ROWS = Number(process.env.SWIFTLETDB_COMPARE_ROWS ?? "100000");
 export const LIMIT = 50;
-export const WARMUP = Number(process.env.BANANADB_COMPARE_WARMUP ?? "50");
-export const UPDATES = Number(process.env.BANANADB_COMPARE_UPDATES ?? "200");
+export const WARMUP = Number(process.env.SWIFTLETDB_COMPARE_WARMUP ?? "50");
+export const UPDATES = Number(process.env.SWIFTLETDB_COMPARE_UPDATES ?? "200");
 
 export function makeRows(count: number): BenchRow[] {
   const rows: BenchRow[] = new Array(count);
