@@ -334,11 +334,8 @@ export class DatabaseImpl implements Database, QuerySubscriptionHost {
       }
       const indexes = this.#rangeIndexes.get(name);
       if (indexes !== undefined) {
-        for (const index of indexes.values()) {
-          for (const [id, delta] of deltas) {
-            index.applyDelta(id, delta.before, delta.after);
-          }
-        }
+        const rows = this.rowsOf(name);
+        for (const index of indexes.values()) index.applyCommit(rows, deltas);
       }
       const equality = this.#equalityIndexes.get(name);
       if (equality !== undefined) {
